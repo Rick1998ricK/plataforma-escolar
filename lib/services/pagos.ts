@@ -1,6 +1,20 @@
-import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { conceptos_pago, correlativos, cuotas, etapas, pagos, periodos_academicos } from "@/lib/db/schema";
+import {
+  alumno_apoderados,
+  alumnos,
+  apoderados,
+  conceptos_pago,
+  correlativos,
+  cuotas,
+  etapas,
+  grados,
+  matriculas,
+  pagos,
+  periodos_academicos,
+  secciones,
+  usuarios,
+} from "@/lib/db/schema";
 import { hoyLima } from "@/lib/utils";
 import { MESES, type DatosConcepto, type DatosPago, type DatosPensiones } from "@/lib/validaciones/pagos";
 
@@ -66,7 +80,8 @@ async function revisarPeriodoYEtapa(tx: Transaccion, colegio_id: string, periodo
   return periodo;
 }
 
-// Evita crear dos veces el mismo concepto para la misma etapa
+// Evita cobrar dos veces lo mismo: un concepto choca con otro del mismo nombre
+// si es de la misma etapa, o si alguno de los dos es para "todas las etapas"
 async function revisarNombresLibres(tx: Transaccion, colegio_id: string, periodo_id: string, etapa_id: string | null, nombres: string[]) {
   const existentes = await tx
     .select({ nombre: conceptos_pago.nombre })
@@ -75,13 +90,13 @@ async function revisarNombresLibres(tx: Transaccion, colegio_id: string, periodo
       and(
         eq(conceptos_pago.colegio_id, colegio_id),
         eq(conceptos_pago.periodo_id, periodo_id),
-        etapa_id ? eq(conceptos_pago.etapa_id, etapa_id) : sql`${conceptos_pago.etapa_id} is null`,
+        etapa_id ? or(eq(conceptos_pago.etapa_id, etapa_id), sql`${conceptos_pago.etapa_id} is null`) : undefined,
       ),
     );
   const repetido = nombres.find((nombre) =>
     existentes.some((existente) => existente.nombre.toLowerCase() === nombre.toLowerCase()),
   );
-  if (repetido) throw new ErrorPagos(`Ya existe "${repetido}" para esa etapa.`);
+  if (repetido) throw new ErrorPagos(`Ya existe "${repetido}" para esa etapa o para todas las etapas.`);
 }
 
 export async function crearConcepto(colegio_id: string, datos: DatosConcepto) {
@@ -307,4 +322,126 @@ export async function anularPago(colegio_id: string, usuario_id: string, pago_id
     .returning({ serie: pagos.serie, numero: pagos.numero });
   if (anulados.length === 0) throw new ErrorPagos("Ese pago no existe o ya estaba anulado.");
   return anulados[0];
+}
+// ===== Morosidad y caja =====
+
+// Lo pagado (sin anulados) por cada cuota del colegio
+function pagadoPorCuota(colegio_id: string) {
+  return db
+    .select({ cuota_id: pagos.cuota_id, total: sql<number>`sum(${pagos.monto_centimos})`.as("total") })
+    .from(pagos)
+    .where(and(eq(pagos.colegio_id, colegio_id), eq(pagos.anulado, false)))
+    .groupBy(pagos.cuota_id)
+    .as("pagado");
+}
+
+// Alumnos con cuotas vencidas y sin pagar, del que mas debe al que menos.
+// A un alumno retirado solo se le cuentan las cuotas que vencieron antes de su retiro.
+export async function listarMorosos(colegio_id: string, periodo_id: string) {
+  const pagado = pagadoPorCuota(colegio_id);
+  const saldo = sql<number>`(${cuotas.monto_centimos} - ${cuotas.descuento_centimos} - coalesce(${pagado.total}, 0))`;
+  const deuda = sql<number>`sum(${saldo})`;
+
+  return db
+    .select({
+      matricula_id: matriculas.id,
+      estado: matriculas.estado,
+      nombres: alumnos.nombres,
+      apellido_paterno: alumnos.apellido_paterno,
+      apellido_materno: alumnos.apellido_materno,
+      grado: grados.nombre,
+      seccion: secciones.nombre,
+      apoderado: sql<string | null>`${apoderados.nombres} || ' ' || ${apoderados.apellidos}`,
+      telefono: apoderados.telefono,
+      cuotas_vencidas: count(),
+      deuda_centimos: deuda.mapWith(Number),
+      vencida_desde: sql<string>`min(${cuotas.fecha_vencimiento})`,
+    })
+    .from(cuotas)
+    .innerJoin(matriculas, eq(matriculas.id, cuotas.matricula_id))
+    .innerJoin(alumnos, eq(alumnos.id, matriculas.alumno_id))
+    .innerJoin(secciones, eq(secciones.id, matriculas.seccion_id))
+    .innerJoin(grados, eq(grados.id, secciones.grado_id))
+    .leftJoin(pagado, eq(pagado.cuota_id, cuotas.id))
+    .leftJoin(
+      alumno_apoderados,
+      and(eq(alumno_apoderados.alumno_id, alumnos.id), eq(alumno_apoderados.es_principal, true)),
+    )
+    .leftJoin(apoderados, eq(apoderados.id, alumno_apoderados.apoderado_id))
+    .where(
+      and(
+        eq(cuotas.colegio_id, colegio_id),
+        eq(matriculas.periodo_id, periodo_id),
+        lt(cuotas.fecha_vencimiento, hoyLima()),
+        sql`${saldo} > 0`,
+        or(
+          inArray(matriculas.estado, ["pendiente", "activa"]),
+          sql`${cuotas.fecha_vencimiento} <= ${matriculas.fecha_retiro}`,
+        ),
+      ),
+    )
+    .groupBy(matriculas.id, alumnos.id, grados.id, secciones.id, apoderados.id)
+    .orderBy(desc(deuda), asc(alumnos.apellido_paterno))
+    .limit(1000);
+}
+
+export type Moroso = Awaited<ReturnType<typeof listarMorosos>>[number];
+
+// Todos los recibos de un dia (los anulados tambien, para que se vean)
+export async function cajaDelDia(colegio_id: string, fecha: string) {
+  const recibos = await db
+    .select({
+      id: pagos.id,
+      serie: pagos.serie,
+      numero: pagos.numero,
+      monto_centimos: pagos.monto_centimos,
+      metodo: pagos.metodo,
+      numero_operacion: pagos.numero_operacion,
+      anulado: pagos.anulado,
+      motivo_anulacion: pagos.motivo_anulacion,
+      concepto: conceptos_pago.nombre,
+      matricula_id: matriculas.id,
+      nombres: alumnos.nombres,
+      apellido_paterno: alumnos.apellido_paterno,
+      cajero: usuarios.nombres,
+    })
+    .from(pagos)
+    .innerJoin(cuotas, eq(cuotas.id, pagos.cuota_id))
+    .innerJoin(conceptos_pago, eq(conceptos_pago.id, cuotas.concepto_id))
+    .innerJoin(matriculas, eq(matriculas.id, cuotas.matricula_id))
+    .innerJoin(alumnos, eq(alumnos.id, matriculas.alumno_id))
+    .leftJoin(usuarios, eq(usuarios.id, pagos.registrado_por))
+    .where(and(eq(pagos.colegio_id, colegio_id), eq(pagos.fecha_pago, fecha)))
+    .orderBy(asc(pagos.serie), asc(pagos.numero));
+
+  // Totales por metodo, sin los anulados
+  const porMetodo = new Map<string, number>();
+  for (const recibo of recibos) {
+    if (recibo.anulado) continue;
+    porMetodo.set(recibo.metodo, (porMetodo.get(recibo.metodo) ?? 0) + recibo.monto_centimos);
+  }
+  const total = [...porMetodo.values()].reduce((suma, monto) => suma + monto, 0);
+
+  return { recibos, porMetodo: [...porMetodo.entries()], total };
+}
+
+// Lo cobrado (sin anulados) en el mes calendario de la fecha dada
+export async function cobradoDelMes(colegio_id: string, fecha: string) {
+  const [anio, mes] = fecha.split("-").map(Number);
+  const desde = `${anio}-${String(mes).padStart(2, "0")}-01`;
+  const ultimoDia = new Date(Date.UTC(anio, mes, 0)).getUTCDate();
+  const hasta = `${anio}-${String(mes).padStart(2, "0")}-${ultimoDia}`;
+
+  const [fila] = await db
+    .select({ total: sql<number>`coalesce(sum(${pagos.monto_centimos}), 0)`.mapWith(Number) })
+    .from(pagos)
+    .where(
+      and(
+        eq(pagos.colegio_id, colegio_id),
+        eq(pagos.anulado, false),
+        gte(pagos.fecha_pago, desde),
+        lte(pagos.fecha_pago, hasta),
+      ),
+    );
+  return fila?.total ?? 0;
 }

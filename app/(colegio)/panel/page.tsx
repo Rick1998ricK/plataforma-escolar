@@ -1,11 +1,27 @@
 import { CalendarCheck, TriangleAlert, Users, Wallet } from "lucide-react";
-import { obtenerSesion } from "@/lib/auth/sesion";
+import { obtenerSesion, tienePermiso } from "@/lib/auth/sesion";
+import { formatearSoles } from "@/lib/dinero";
 import { contarMatriculados, obtenerPeriodoActivo } from "@/lib/services/matriculas";
+import { cobradoDelMes, listarMorosos } from "@/lib/services/pagos";
+import { hoyLima } from "@/lib/utils";
 
 export default async function PaginaResumen() {
   const sesion = await obtenerSesion();
   const periodo = sesion ? await obtenerPeriodoActivo(sesion.colegio_id) : null;
   const matriculados = sesion && periodo ? await contarMatriculados(sesion.colegio_id, periodo.id) : null;
+
+  // Las cifras de dinero solo para quien puede ver los pagos
+  const verPagos = sesion ? await tienePermiso("pagos.ver") : false;
+  const [cobrado, morosos] =
+    sesion && verPagos
+      ? await Promise.all([
+          cobradoDelMes(sesion.colegio_id, hoyLima()),
+          periodo ? listarMorosos(sesion.colegio_id, periodo.id) : Promise.resolve([]),
+        ])
+      : [null, null];
+  const morososVigentes = morosos?.filter((moroso) => moroso.estado === "activa" || moroso.estado === "pendiente").length ?? 0;
+  const tasa = matriculados ? Math.round((morososVigentes / matriculados) * 100) : 0;
+  const mes = new Intl.DateTimeFormat("es-PE", { month: "long", timeZone: "America/Lima" }).format(new Date());
 
   const indicadores = [
     {
@@ -15,8 +31,20 @@ export default async function PaginaResumen() {
       icono: Users,
       destacado: false,
     },
-    { titulo: "Cobrado este mes", valor: "—", nota: "Llega con el módulo de pagos", icono: Wallet, destacado: true },
-    { titulo: "Morosidad", valor: "—", nota: "Llega con el módulo de pagos", icono: TriangleAlert, destacado: false },
+    {
+      titulo: "Cobrado este mes",
+      valor: cobrado === null ? "—" : formatearSoles(cobrado),
+      nota: cobrado === null ? "Requiere permiso de pagos" : `Recibos válidos de ${mes}`,
+      icono: Wallet,
+      destacado: true,
+    },
+    {
+      titulo: "Morosidad",
+      valor: morosos === null || !matriculados ? "—" : `${tasa}%`,
+      nota: morosos === null ? "Requiere permiso de pagos" : `${morososVigentes} alumnos con cuotas vencidas`,
+      icono: TriangleAlert,
+      destacado: false,
+    },
     { titulo: "Asistencia de hoy", valor: "—", nota: "Llega con el módulo de asistencia", icono: CalendarCheck, destacado: false },
   ];
 
@@ -58,7 +86,7 @@ export default async function PaginaResumen() {
         <section className="rounded-xl border border-border bg-card p-5 lg:col-span-2">
           <h2 className="font-semibold">Cobros por mes</h2>
           <div className="mt-4 flex h-48 items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted-foreground">
-            El gráfico aparecerá cuando registremos pagos
+            El gráfico llegará con el módulo de reportes
           </div>
         </section>
 

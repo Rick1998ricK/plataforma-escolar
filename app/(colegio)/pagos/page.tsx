@@ -1,4 +1,4 @@
-import { ChevronRight, HandCoins, ListChecks } from "lucide-react";
+import { ChevronRight, HandCoins, ListChecks, TriangleAlert, Wallet } from "lucide-react";
 import Link from "next/link";
 import { exigirPermiso, tienePermiso } from "@/lib/auth/sesion";
 
@@ -15,6 +15,18 @@ export default async function PaginaPagos() {
       icono: HandCoins,
       titulo: "Cobrar",
       texto: "Busca al alumno y cobra desde su ficha",
+    },
+    {
+      ruta: "/pagos/morosidad",
+      icono: TriangleAlert,
+      titulo: "Morosidad",
+      texto: "Quién debe y cuánto, con su apoderado",
+    },
+    {
+      ruta: "/pagos/caja",
+      icono: Wallet,
+      titulo: "Caja del día",
+      texto: "Recibos y totales por método de pago",
     },
     puedeConfigurar && {
       ruta: "/pagos/conceptos",
