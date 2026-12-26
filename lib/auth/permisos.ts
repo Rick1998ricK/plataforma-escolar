@@ -6,6 +6,7 @@ export const PERMISOS = {
   "matriculas.ver": "Ver matrículas y fichas de alumnos",
   "matriculas.gestionar": "Registrar, aprobar y retirar matrículas",
   "pagos.ver": "Ver estados de cuenta y morosidad",
+  "pagos.configurar": "Configurar conceptos de pago y generar cuotas",
   "pagos.registrar": "Registrar cobros",
   "pagos.anular": "Anular pagos con motivo",
   "notas.registrar": "Registrar notas de sus cursos asignados",

@@ -12,6 +12,7 @@ import {
   secciones,
 } from "@/lib/db/schema";
 import type { DatosAlumnoNuevo, DatosApoderado, TipoDocumento } from "@/lib/validaciones/matriculas";
+import { generarCuotas } from "./pagos";
 
 // Toda funcion recibe colegio_id y filtra por el (Drizzle usa la llave maestra).
 
@@ -285,6 +286,9 @@ export async function matricular(colegio_id: string, usuario_id: string, datos: 
         registrado_por: usuario_id,
       })
       .returning({ id: matriculas.id });
+
+    // 7. Sus cuotas, si el colegio ya configuro los conceptos de pago
+    await generarCuotas(tx, colegio_id, periodo.id, matricula.id);
 
     return { id: matricula.id, grado: seccion.grado, seccion: seccion.nombre };
   });
