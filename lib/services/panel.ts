@@ -4,7 +4,11 @@ import { periodos_academicos, usuarios } from "@/lib/db/schema";
 
 export async function obtenerDatosCabecera(usuario_id: string, colegio_id: string) {
   const [usuario] = await db
-    .select({ nombres: usuarios.nombres, apellidos: usuarios.apellidos })
+    .select({
+      nombres: usuarios.nombres,
+      apellidos: usuarios.apellidos,
+      debe_cambiar_contrasena: usuarios.debe_cambiar_contrasena,
+    })
     .from(usuarios)
     .where(and(eq(usuarios.id, usuario_id), eq(usuarios.colegio_id, colegio_id)))
     .limit(1);
@@ -17,6 +21,7 @@ export async function obtenerDatosCabecera(usuario_id: string, colegio_id: strin
 
   return {
     nombreUsuario: usuario ? `${usuario.nombres} ${usuario.apellidos}` : "",
+    debeCambiarContrasena: usuario?.debe_cambiar_contrasena ?? false,
     periodoActivo: periodo?.nombre ?? null,
   };
 }

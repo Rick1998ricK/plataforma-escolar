@@ -1,3 +1,5 @@
+import { KeyRound } from "lucide-react";
+import Link from "next/link";
 import { BarraLateral } from "@/components/panel/barra-lateral";
 import { BotonCerrarSesion } from "@/components/panel/boton-cerrar-sesion";
 import { Cabecera } from "@/components/panel/cabecera";
@@ -32,7 +34,7 @@ export default async function LayoutColegio({ children }: { children: React.Reac
 
   const permisos = await obtenerPermisos();
   const rutasPermitidas = filtrarMenu(permisos);
-  const { nombreUsuario, periodoActivo } = await obtenerDatosCabecera(sesion.usuario_id, colegio.id);
+  const { nombreUsuario, periodoActivo, debeCambiarContrasena } = await obtenerDatosCabecera(sesion.usuario_id, colegio.id);
 
   // El color del colegio reemplaza al color de la plataforma solo dentro del panel
   const estiloColegio = colegio.color_primario
@@ -54,6 +56,15 @@ export default async function LayoutColegio({ children }: { children: React.Reac
           nombreUsuario={nombreUsuario || sesion.correo}
           iniciales={obtenerIniciales(nombreUsuario || sesion.correo)}
         />
+        {debeCambiarContrasena && (
+          <Link
+            href="/cuenta"
+            className="flex items-center gap-2 border-b border-alerta/30 bg-alerta/15 px-4 py-2.5 text-sm text-alerta md:px-8"
+          >
+            <KeyRound className="size-4 shrink-0" />
+            Estás usando una contraseña temporal. Toca aquí para cambiarla.
+          </Link>
+        )}
         <main className="flex-1 px-4 py-6 pb-28 md:px-8 md:pb-8">{children}</main>
       </div>
 

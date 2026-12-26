@@ -7,7 +7,7 @@ type Props = {
   etiqueta: string;
   nombre: string;
   estado: EstadoFormulario;
-  tipo?: "text" | "date" | "email" | "tel" | "select";
+  tipo?: "text" | "date" | "email" | "tel" | "password" | "select";
   placeholder?: string;
   valorInicial?: string;
   opciones?: { valor: string; texto: string }[];

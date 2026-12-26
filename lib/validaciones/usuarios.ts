@@ -51,3 +51,12 @@ export const esquemaRolesUsuario = z.object({
 });
 
 export type DatosUsuario = z.infer<typeof esquemaUsuario>;
+
+export const esquemaCambioContrasena = z
+  .object({
+    actual: z.string().min(1, "Escribe tu contraseña actual"),
+    nueva: esquemaUsuario.shape.contrasena,
+    repetir: z.string(),
+  })
+  .refine((datos) => datos.nueva === datos.repetir, { message: "Las contraseñas no coinciden", path: ["repetir"] })
+  .refine((datos) => datos.nueva !== datos.actual, { message: "Debe ser distinta de la actual", path: ["nueva"] });

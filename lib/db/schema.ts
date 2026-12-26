@@ -16,6 +16,7 @@ export const colegios = pgTable(
     logo_url: text("logo_url"),
     color_primario: text("color_primario"),
     activo: boolean("activo").notNull().default(true),
+    debe_cambiar_contrasena: boolean("debe_cambiar_contrasena").notNull().default(false),
     creado_en: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
     actualizado_en: timestamp("actualizado_en", { withTimezone: true }).notNull().defaultNow(),
   },

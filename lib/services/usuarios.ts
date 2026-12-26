@@ -157,7 +157,14 @@ export async function crearUsuario(colegio_id: string, datos: DatosUsuario) {
 
       const [usuario] = await tx
         .insert(usuarios)
-        .values({ auth_id, colegio_id, nombres: datos.nombres, apellidos: datos.apellidos })
+        .values({
+          auth_id,
+          colegio_id,
+          nombres: datos.nombres,
+          apellidos: datos.apellidos,
+          // Solo si le creamos la cuenta: su contrasena es temporal
+          debe_cambiar_contrasena: cuentaNueva,
+        })
         .returning({ id: usuarios.id });
       await tx.insert(usuario_roles).values(datos.roles.map((rol_id) => ({ usuario_id: usuario.id, rol_id, colegio_id })));
     });
@@ -199,4 +206,12 @@ export async function cambiarEstadoUsuario(colegio_id: string, usuario_id: strin
 
     await exigirUnAdministrador(tx, colegio_id);
   });
+}
+// Tras cambiar la contrasena: se quita el aviso en TODOS sus colegios,
+// porque la cuenta (y la contrasena) es una sola
+export async function marcarContrasenaCambiada(usuario_id: string) {
+  await db
+    .update(usuarios)
+    .set({ debe_cambiar_contrasena: false })
+    .where(eq(usuarios.auth_id, sql`(select ${usuarios.auth_id} from ${usuarios} where ${usuarios.id} = ${usuario_id})`));
 }

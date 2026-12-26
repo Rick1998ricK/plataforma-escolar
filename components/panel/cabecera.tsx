@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { BotonCerrarSesion } from "./boton-cerrar-sesion";
 import { BotonTema } from "./boton-tema";
 
@@ -21,12 +22,16 @@ export function Cabecera({ nombreColegio, periodoActivo, nombreUsuario, iniciale
       <div className="flex items-center gap-1">
         <BotonTema />
         <BotonCerrarSesion />
-        <div className="ml-2 flex items-center gap-3">
+        <Link
+          href="/cuenta"
+          className="ml-2 flex items-center gap-3 rounded-lg p-1 hover:bg-accent"
+          aria-label="Mi cuenta"
+        >
           <span className="hidden text-sm lg:block">{nombreUsuario}</span>
-          <div className="flex size-9 items-center justify-center rounded-full bg-secondary text-sm font-medium">
+          <span className="flex size-9 items-center justify-center rounded-full bg-secondary text-sm font-medium">
             {iniciales}
-          </div>
-        </div>
+          </span>
+        </Link>
       </div>
     </header>
   );
