@@ -4,9 +4,11 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { exigirPermiso, tienePermiso } from "@/lib/auth/sesion";
 import { listarSeccionesConVacantes, obtenerFicha } from "@/lib/services/matriculas";
-import { calcularEdad, cn, formatearFecha } from "@/lib/utils";
+import { obtenerEstadoCuenta } from "@/lib/services/pagos";
+import { calcularEdad, cn, formatearFecha, hoyLima } from "@/lib/utils";
 import { TIPOS_DOCUMENTO } from "@/lib/validaciones/matriculas";
 import { ESTADOS_MATRICULA } from "../estados";
+import { EstadoCuentaAlumno } from "./estado-cuenta";
 import { GestionMatricula } from "./gestion-matricula";
 
 export default async function PaginaFicha({ params }: { params: Promise<{ matriculaId: string }> }) {
@@ -25,6 +27,14 @@ export default async function PaginaFicha({ params }: { params: Promise<{ matric
   const secciones = modificable ? await listarSeccionesConVacantes(sesion.colegio_id, ficha.periodo_id) : [];
   const tipoDocumento = TIPOS_DOCUMENTO.find((tipo) => tipo.valor === alumno.tipo_documento)?.texto ?? "Documento";
   const estado = ESTADOS_MATRICULA[ficha.estado];
+
+  // Pagos: cada parte se muestra solo a quien tiene el permiso
+  const [puedeVerPagos, puedeCobrar, puedeAnular] = await Promise.all([
+    tienePermiso("pagos.ver"),
+    tienePermiso("pagos.registrar"),
+    tienePermiso("pagos.anular"),
+  ]);
+  const estadoCuenta = puedeVerPagos ? await obtenerEstadoCuenta(sesion.colegio_id, ficha.id) : null;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -105,13 +115,17 @@ export default async function PaginaFicha({ params }: { params: Promise<{ matric
         </section>
       </div>
 
+      {estadoCuenta && (
+        <EstadoCuentaAlumno estadoCuenta={estadoCuenta} puedeCobrar={puedeCobrar} puedeAnular={puedeAnular} hoy={hoyLima()} />
+      )}
+
       {modificable && (
         <GestionMatricula
           matriculaId={ficha.id}
           seccionActualId={ficha.seccion_id}
           nombreAlumno={nombre}
           secciones={secciones}
-          hoy={new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(new Date())}
+          hoy={hoyLima()}
         />
       )}
 

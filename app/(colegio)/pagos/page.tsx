@@ -1,10 +1,28 @@
-import { ChevronRight, ListChecks } from "lucide-react";
+import { ChevronRight, HandCoins, ListChecks } from "lucide-react";
 import Link from "next/link";
 import { exigirPermiso, tienePermiso } from "@/lib/auth/sesion";
 
 export default async function PaginaPagos() {
   await exigirPermiso("pagos.ver");
-  const puedeConfigurar = await tienePermiso("pagos.configurar");
+  const [puedeConfigurar, puedeCobrar] = await Promise.all([
+    tienePermiso("pagos.configurar"),
+    tienePermiso("pagos.registrar"),
+  ]);
+
+  const tarjetas = [
+    puedeCobrar && {
+      ruta: "/matriculas",
+      icono: HandCoins,
+      titulo: "Cobrar",
+      texto: "Busca al alumno y cobra desde su ficha",
+    },
+    puedeConfigurar && {
+      ruta: "/pagos/conceptos",
+      icono: ListChecks,
+      titulo: "Conceptos y cuotas",
+      texto: "Matrícula, pensiones y cronograma",
+    },
+  ].filter((tarjeta) => tarjeta !== false);
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -14,19 +32,23 @@ export default async function PaginaPagos() {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {puedeConfigurar && (
-          <Link
-            href="/pagos/conceptos"
-            className="flex items-center gap-4 rounded-xl border border-border bg-card p-5 hover:border-primary"
-          >
-            <ListChecks className="size-6 shrink-0 text-primary" />
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold">Conceptos y cuotas</p>
-              <p className="text-sm text-muted-foreground">Matrícula, pensiones y cronograma</p>
-            </div>
-            <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
-          </Link>
-        )}
+        {tarjetas.map((tarjeta) => {
+          const Icono = tarjeta.icono;
+          return (
+            <Link
+              key={tarjeta.ruta}
+              href={tarjeta.ruta}
+              className="flex items-center gap-4 rounded-xl border border-border bg-card p-5 hover:border-primary"
+            >
+              <Icono className="size-6 shrink-0 text-primary" />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">{tarjeta.titulo}</p>
+                <p className="text-sm text-muted-foreground">{tarjeta.texto}</p>
+              </div>
+              <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
+            </Link>
+          );
+        })}
       </div>
     </div>
   );

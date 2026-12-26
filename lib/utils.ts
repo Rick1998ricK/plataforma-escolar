@@ -22,3 +22,7 @@ export function calcularEdad(fechaNacimiento: string) {
   if (hoy.getMonth() + 1 < mes || (hoy.getMonth() + 1 === mes && hoy.getDate() < dia)) edad--;
   return edad;
 }
+// Fecha de hoy en Lima, como "2027-03-15" (el servidor trabaja en hora universal)
+export function hoyLima() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(new Date());
+}

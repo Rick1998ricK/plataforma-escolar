@@ -1,7 +1,8 @@
-import { and, asc, count, eq, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { conceptos_pago, cuotas, etapas, periodos_academicos } from "@/lib/db/schema";
-import { MESES, type DatosConcepto, type DatosPensiones } from "@/lib/validaciones/pagos";
+import { conceptos_pago, correlativos, cuotas, etapas, pagos, periodos_academicos } from "@/lib/db/schema";
+import { hoyLima } from "@/lib/utils";
+import { MESES, type DatosConcepto, type DatosPago, type DatosPensiones } from "@/lib/validaciones/pagos";
 
 // Toda funcion recibe colegio_id y filtra por el (Drizzle usa la llave maestra).
 
@@ -182,4 +183,128 @@ export async function generarCuotas(
     returning id
   `);
   return filas.length;
+}
+
+// ===== Estado de cuenta y cobros =====
+
+export const SERIE_RECIBO = "R001";
+
+export type EstadoCuota = "pagada" | "vencida" | "por_vencer";
+
+export async function obtenerEstadoCuenta(colegio_id: string, matricula_id: string) {
+  const listaCuotas = await db
+    .select({
+      id: cuotas.id,
+      concepto: conceptos_pago.nombre,
+      monto_centimos: cuotas.monto_centimos,
+      descuento_centimos: cuotas.descuento_centimos,
+      motivo_descuento: cuotas.motivo_descuento,
+      fecha_vencimiento: cuotas.fecha_vencimiento,
+    })
+    .from(cuotas)
+    .innerJoin(conceptos_pago, eq(conceptos_pago.id, cuotas.concepto_id))
+    .where(and(eq(cuotas.matricula_id, matricula_id), eq(cuotas.colegio_id, colegio_id)))
+    .orderBy(asc(cuotas.fecha_vencimiento), asc(conceptos_pago.orden), asc(conceptos_pago.nombre));
+
+  const listaPagos = listaCuotas.length
+    ? await db
+        .select({
+          id: pagos.id,
+          cuota_id: pagos.cuota_id,
+          monto_centimos: pagos.monto_centimos,
+          fecha_pago: pagos.fecha_pago,
+          metodo: pagos.metodo,
+          numero_operacion: pagos.numero_operacion,
+          serie: pagos.serie,
+          numero: pagos.numero,
+          anulado: pagos.anulado,
+          motivo_anulacion: pagos.motivo_anulacion,
+        })
+        .from(pagos)
+        .where(and(inArray(pagos.cuota_id, listaCuotas.map((cuota) => cuota.id)), eq(pagos.colegio_id, colegio_id)))
+        .orderBy(asc(pagos.fecha_pago), asc(pagos.numero))
+    : [];
+
+  const hoy = hoyLima();
+  const cuotasConSaldo = listaCuotas.map((cuota) => {
+    const pagosCuota = listaPagos.filter((pago) => pago.cuota_id === cuota.id);
+    // Los pagos anulados no cuentan
+    const pagado = pagosCuota.filter((pago) => !pago.anulado).reduce((suma, pago) => suma + pago.monto_centimos, 0);
+    const saldo = cuota.monto_centimos - cuota.descuento_centimos - pagado;
+    const estado: EstadoCuota = saldo <= 0 ? "pagada" : cuota.fecha_vencimiento < hoy ? "vencida" : "por_vencer";
+    return { ...cuota, pagado_centimos: pagado, saldo_centimos: Math.max(saldo, 0), estado, pagos: pagosCuota };
+  });
+
+  const sumar = (lista: typeof cuotasConSaldo, campo: "saldo_centimos" | "pagado_centimos") =>
+    lista.reduce((suma, cuota) => suma + cuota[campo], 0);
+
+  return {
+    cuotas: cuotasConSaldo,
+    totales: {
+      pagado: sumar(cuotasConSaldo, "pagado_centimos"),
+      saldo: sumar(cuotasConSaldo, "saldo_centimos"),
+      vencido: sumar(cuotasConSaldo.filter((cuota) => cuota.estado === "vencida"), "saldo_centimos"),
+    },
+  };
+}
+
+export type EstadoCuenta = Awaited<ReturnType<typeof obtenerEstadoCuenta>>;
+
+export async function registrarPago(colegio_id: string, usuario_id: string, datos: DatosPago) {
+  return db.transaction(async (tx) => {
+    // 1. Bloquear la cuota: si otra persona cobra la misma cuota, espera su turno
+    const [cuota] = await tx
+      .select({ id: cuotas.id, monto: cuotas.monto_centimos, descuento: cuotas.descuento_centimos })
+      .from(cuotas)
+      .where(and(eq(cuotas.id, datos.cuota_id), eq(cuotas.colegio_id, colegio_id)))
+      .for("update");
+    if (!cuota) throw new ErrorPagos("No encontramos esa cuota. Recarga la página.");
+
+    // 2. ¿Cuanto falta pagar? (contado despues de bloquear)
+    const [pagado] = await tx
+      .select({ total: sql<number>`coalesce(sum(${pagos.monto_centimos}), 0)`.mapWith(Number) })
+      .from(pagos)
+      .where(and(eq(pagos.cuota_id, cuota.id), eq(pagos.anulado, false)));
+    const saldo = cuota.monto - cuota.descuento - (pagado?.total ?? 0);
+    if (saldo <= 0) throw new ErrorPagos("Esta cuota ya está pagada.");
+    if (datos.monto > saldo) {
+      throw new ErrorPagos(`El monto supera lo que falta pagar (S/ ${(saldo / 100).toFixed(2)}).`);
+    }
+
+    // 3. Siguiente numero de recibo. Si la serie no existe, empieza en 1.
+    //    "on conflict do update" suma 1 y bloquea la fila: nunca se repite un numero.
+    const [correlativo] = await tx
+      .insert(correlativos)
+      .values({ colegio_id, serie: SERIE_RECIBO, ultimo_numero: 1 })
+      .onConflictDoUpdate({
+        target: [correlativos.colegio_id, correlativos.serie],
+        set: { ultimo_numero: sql`${correlativos.ultimo_numero} + 1` },
+      })
+      .returning({ numero: correlativos.ultimo_numero });
+
+    // 4. El pago
+    await tx.insert(pagos).values({
+      colegio_id,
+      cuota_id: cuota.id,
+      monto_centimos: datos.monto,
+      fecha_pago: datos.fecha_pago,
+      metodo: datos.metodo,
+      numero_operacion: datos.numero_operacion || null,
+      serie: SERIE_RECIBO,
+      numero: correlativo.numero,
+      registrado_por: usuario_id,
+    });
+
+    return { serie: SERIE_RECIBO, numero: correlativo.numero };
+  });
+}
+
+export async function anularPago(colegio_id: string, usuario_id: string, pago_id: string, motivo: string) {
+  const anulados = await db
+    .update(pagos)
+    .set({ anulado: true, motivo_anulacion: motivo, anulado_por: usuario_id, anulado_en: new Date() })
+    .where(and(eq(pagos.id, pago_id), eq(pagos.colegio_id, colegio_id), eq(pagos.anulado, false)))
+    .returning({ serie: pagos.serie, numero: pagos.numero });
+  if (anulados.length === 0) throw new ErrorPagos("Ese pago no existe o ya estaba anulado.");
+  return anulados[0];
 }

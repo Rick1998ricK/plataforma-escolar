@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { aCentimos } from "@/lib/dinero";
+import { hoyLima } from "@/lib/utils";
 
 export const MESES = [
   "enero", "febrero", "marzo", "abril", "mayo", "junio",
@@ -59,3 +60,35 @@ export const esquemaPensiones = z
 
 export type DatosConcepto = z.infer<typeof esquemaConcepto>;
 export type DatosPensiones = z.infer<typeof esquemaPensiones>;
+
+export const METODOS_PAGO = [
+  { valor: "efectivo", texto: "Efectivo" },
+  { valor: "yape", texto: "Yape" },
+  { valor: "plin", texto: "Plin" },
+  { valor: "transferencia", texto: "Transferencia" },
+  { valor: "tarjeta", texto: "Tarjeta" },
+  { valor: "otro", texto: "Otro" },
+];
+
+export const esquemaPago = z
+  .object({
+    cuota_id: z.uuid(),
+    monto: montoEnSoles,
+    fecha_pago: z.iso.date("Elige la fecha").refine((fecha) => fecha <= hoyLima(), "La fecha no puede ser futura"),
+    metodo: z.enum(["efectivo", "transferencia", "yape", "plin", "tarjeta", "otro"], "Elige el método"),
+    numero_operacion: z.string().trim().max(40, "Máximo 40 caracteres"),
+  })
+  .superRefine((datos, ctx) => {
+    // Sin numero de operacion no se puede comprobar un pago digital en el banco
+    const digital = ["transferencia", "yape", "plin", "tarjeta"].includes(datos.metodo);
+    if (digital && !datos.numero_operacion) {
+      ctx.addIssue({ code: "custom", message: "Escribe el número de operación", path: ["numero_operacion"] });
+    }
+  });
+
+export const esquemaAnulacion = z.object({
+  pago_id: z.uuid(),
+  motivo: z.string().trim().min(5, "Explica el motivo (mínimo 5 letras)").max(200, "Máximo 200 caracteres"),
+});
+
+export type DatosPago = z.infer<typeof esquemaPago>;

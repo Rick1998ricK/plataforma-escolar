@@ -18,3 +18,7 @@ export function formatearSoles(centimos: number) {
 export function centimosATexto(centimos: number) {
   return (centimos / 100).toFixed(2);
 }
+// ("R001", 15) -> "R001-000015"
+export function formatearRecibo(serie: string, numero: number) {
+  return `${serie}-${String(numero).padStart(6, "0")}`;
+}
