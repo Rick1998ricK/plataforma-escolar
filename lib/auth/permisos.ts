@@ -10,6 +10,7 @@ export const PERMISOS = {
   "pagos.registrar": "Registrar cobros",
   "pagos.anular": "Anular pagos con motivo",
   "notas.registrar": "Registrar notas de sus cursos asignados",
+  "notas.gestionar": "Registrar y corregir notas en todas las secciones",
   "notas.reabrir_periodo": "Reabrir un periodo de evaluación cerrado",
   "reportes.ver": "Ver reportes gerenciales",
   "asistencia.registrar": "Registrar asistencia",

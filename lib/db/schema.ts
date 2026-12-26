@@ -43,6 +43,7 @@ export const usuarios = pgTable(
   },
   (tabla) => [
     unique("usuarios_auth_colegio_unico").on(tabla.auth_id, tabla.colegio_id),
+    unique("usuarios_id_colegio_unico").on(tabla.id, tabla.colegio_id),
     pgPolicy("usuarios_ver_de_mi_colegio", {
       for: "select",
       to: authenticatedRole,
@@ -493,5 +494,125 @@ export const pagos = pgTable(
       to: authenticatedRole,
       using: sql`${tabla.colegio_id} = ${colegioDelToken} and ${conPermiso("pagos.ver")}`,
     }),
+  ],
+).enableRLS();
+
+// ===== Notas =====
+
+export const estado_evaluacion = pgEnum("estado_evaluacion", ["abierto", "cerrado"]);
+export const calificativo = pgEnum("calificativo", ["AD", "A", "B", "C"]);
+
+// Bimestres, trimestres o los periodos de un CEBA: cada etapa tiene los suyos
+export const periodos_evaluacion = pgTable(
+  "periodos_evaluacion",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    colegio_id: uuid("colegio_id").notNull().references(() => colegios.id),
+    etapa_id: uuid("etapa_id").notNull(),
+    nombre: text("nombre").notNull(),
+    orden: integer("orden").notNull(),
+    fecha_inicio: date("fecha_inicio").notNull(),
+    fecha_fin: date("fecha_fin").notNull(),
+    estado: estado_evaluacion("estado").notNull().default("abierto"),
+  },
+  (tabla) => [
+    foreignKey({
+      name: "periodos_evaluacion_etapa_fk",
+      columns: [tabla.etapa_id, tabla.colegio_id],
+      foreignColumns: [etapas.id, etapas.colegio_id],
+    }).onDelete("cascade"),
+    unique("periodos_evaluacion_etapa_nombre_unico").on(tabla.etapa_id, tabla.nombre),
+    unique("periodos_evaluacion_id_colegio_unico").on(tabla.id, tabla.colegio_id),
+    check("periodos_evaluacion_fechas_validas", sql`${tabla.fecha_fin} > ${tabla.fecha_inicio}`),
+    verDeMiColegio("periodos_evaluacion_ver_de_mi_colegio", tabla.colegio_id),
+  ],
+).enableRLS();
+
+// Matematica, Comunicacion... cada etapa tiene sus areas (Primaria no tiene las mismas que un CEBA)
+export const areas = pgTable(
+  "areas",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    colegio_id: uuid("colegio_id").notNull().references(() => colegios.id),
+    etapa_id: uuid("etapa_id").notNull(),
+    nombre: text("nombre").notNull(),
+    orden: integer("orden").notNull().default(0),
+  },
+  (tabla) => [
+    foreignKey({
+      name: "areas_etapa_fk",
+      columns: [tabla.etapa_id, tabla.colegio_id],
+      foreignColumns: [etapas.id, etapas.colegio_id],
+    }).onDelete("cascade"),
+    unique("areas_etapa_nombre_unico").on(tabla.etapa_id, tabla.nombre),
+    unique("areas_id_colegio_unico").on(tabla.id, tabla.colegio_id),
+    verDeMiColegio("areas_ver_de_mi_colegio", tabla.colegio_id),
+  ],
+).enableRLS();
+
+// Que docente ensena que area en que seccion
+export const asignaciones = pgTable(
+  "asignaciones",
+  {
+    area_id: uuid("area_id").notNull(),
+    seccion_id: uuid("seccion_id").notNull(),
+    usuario_id: uuid("usuario_id").notNull(),
+    colegio_id: uuid("colegio_id").notNull().references(() => colegios.id),
+  },
+  (tabla) => [
+    primaryKey({ columns: [tabla.area_id, tabla.seccion_id, tabla.usuario_id] }),
+    foreignKey({
+      name: "asignaciones_area_fk",
+      columns: [tabla.area_id, tabla.colegio_id],
+      foreignColumns: [areas.id, areas.colegio_id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "asignaciones_seccion_fk",
+      columns: [tabla.seccion_id, tabla.colegio_id],
+      foreignColumns: [secciones.id, secciones.colegio_id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "asignaciones_usuario_fk",
+      columns: [tabla.usuario_id, tabla.colegio_id],
+      foreignColumns: [usuarios.id, usuarios.colegio_id],
+    }).onDelete("cascade"),
+    index("asignaciones_usuario_idx").on(tabla.usuario_id),
+    verDeMiColegio("asignaciones_ver_de_mi_colegio", tabla.colegio_id),
+  ],
+).enableRLS();
+
+// La nota de un alumno en un area, en un periodo de evaluacion
+export const notas = pgTable(
+  "notas",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    colegio_id: uuid("colegio_id").notNull().references(() => colegios.id),
+    matricula_id: uuid("matricula_id").notNull(),
+    area_id: uuid("area_id").notNull(),
+    periodo_evaluacion_id: uuid("periodo_evaluacion_id").notNull(),
+    calificativo: calificativo("calificativo").notNull(),
+    conclusion: text("conclusion"), // conclusion descriptiva del CNEB
+    registrado_por: uuid("registrado_por").references(() => usuarios.id),
+    actualizado_en: timestamp("actualizado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabla) => [
+    foreignKey({
+      name: "notas_matricula_fk",
+      columns: [tabla.matricula_id, tabla.colegio_id],
+      foreignColumns: [matriculas.id, matriculas.colegio_id],
+    }),
+    foreignKey({
+      name: "notas_area_fk",
+      columns: [tabla.area_id, tabla.colegio_id],
+      foreignColumns: [areas.id, areas.colegio_id],
+    }),
+    foreignKey({
+      name: "notas_periodo_evaluacion_fk",
+      columns: [tabla.periodo_evaluacion_id, tabla.colegio_id],
+      foreignColumns: [periodos_evaluacion.id, periodos_evaluacion.colegio_id],
+    }),
+    unique("notas_una_por_area_y_periodo").on(tabla.matricula_id, tabla.area_id, tabla.periodo_evaluacion_id),
+    index("notas_area_periodo_idx").on(tabla.area_id, tabla.periodo_evaluacion_id),
+    verDeMiColegio("notas_ver_de_mi_colegio", tabla.colegio_id),
   ],
 ).enableRLS();
