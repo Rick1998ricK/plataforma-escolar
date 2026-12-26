@@ -1,4 +1,4 @@
-import { ArrowLeft, Lock } from "lucide-react";
+import { ArrowLeft, ClipboardList, Lock } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -102,7 +102,7 @@ export default async function PaginaPeriodo({ params }: { params: Promise<{ peri
 function TarjetaEtapa({ etapa, editable }: { etapa: EtapaConGrados; editable: boolean }) {
   return (
     <section className="overflow-hidden rounded-xl border border-border bg-card">
-      <header className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
         <div className="flex min-w-0 items-center gap-3">
           <h2 className="truncate text-lg font-semibold">{etapa.nombre}</h2>
           <span
@@ -114,9 +114,18 @@ function TarjetaEtapa({ etapa, editable }: { etapa: EtapaConGrados; editable: bo
             {etapa.modalidad.toUpperCase()}
           </span>
         </div>
-        {editable && (
-          <BotonEliminar accion={accionEliminar} nivel="etapa" id={etapa.id} descripcion={`la etapa ${etapa.nombre}`} />
-        )}
+        <div className="flex items-center gap-1">
+          <Link
+            href={`/estructura/${etapa.periodo_id}/etapas/${etapa.id}`}
+            className="inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-primary hover:bg-primary/10"
+          >
+            <ClipboardList className="size-4" />
+            Áreas y evaluación
+          </Link>
+          {editable && (
+            <BotonEliminar accion={accionEliminar} nivel="etapa" id={etapa.id} descripcion={`la etapa ${etapa.nombre}`} />
+          )}
+        </div>
       </header>
 
       <div className="divide-y divide-border">
