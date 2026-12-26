@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import Script from "next/script";
+import { cookies } from "next/headers";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -18,25 +18,18 @@ export const metadata: Metadata = {
   description: "Gestión de matrículas, notas y pagos",
 };
 
-// Se ejecuta antes de dibujar la página: aplica el tema guardado sin parpadeo.
-// Por defecto, oscuro.
-const SCRIPT_TEMA = `
-try {
-  if (localStorage.getItem("tema") !== "claro") document.documentElement.classList.add("dark");
-} catch (error) {
-  document.documentElement.classList.add("dark");
-}
-`;
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // El tema se guarda en una cookie: el servidor ya envia la pagina con el color correcto.
+  // Por defecto, oscuro.
+  const oscuro = (await cookies()).get("tema")?.value !== "claro";
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full">
-        <Script id="tema" strategy="beforeInteractive">
-          {SCRIPT_TEMA}
-        </Script>
-        {children}
-      </body>
+    <html
+      lang="es"
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased${oscuro ? " dark" : ""}`}
+    >
+      <body className="min-h-full">{children}</body>
     </html>
   );
 }

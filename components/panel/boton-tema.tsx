@@ -5,11 +5,8 @@ import { Moon, Sun } from "lucide-react";
 export function BotonTema() {
   function cambiarTema() {
     const oscuro = document.documentElement.classList.toggle("dark");
-    try {
-      localStorage.setItem("tema", oscuro ? "oscuro" : "claro");
-    } catch {
-      // Navegacion privada o almacenamiento bloqueado: el cambio dura hasta recargar
-    }
+    // Cookie por un año: en la proxima visita el servidor ya envia el tema elegido
+    document.cookie = `tema=${oscuro ? "oscuro" : "claro"}; path=/; max-age=31536000; samesite=lax`;
   }
 
   return (
