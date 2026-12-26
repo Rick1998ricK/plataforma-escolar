@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, uniqueIndex, date, foreignKey, integer, pgEnum, pgPolicy, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, foreignKey, index, integer, pgEnum, pgPolicy, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { authenticatedRole, authUsers } from "drizzle-orm/supabase";
 
@@ -205,5 +205,292 @@ export const secciones = pgTable(
     unique("secciones_id_colegio_unico").on(tabla.id, tabla.colegio_id),
     check("secciones_vacantes_validas", sql`${tabla.vacantes} >= 0`),
     verDeMiColegio("secciones_ver_de_mi_colegio", tabla.colegio_id),
+  ],
+).enableRLS();
+// ===== Alumnos y matricula =====
+
+// Ver datos personales exige, ademas de ser del colegio, el permiso matriculas.ver (Ley 29733)
+const conPermiso = (permiso: string) => sql`exists (
+  select 1 from usuario_roles ur
+  join rol_permisos rp on rp.rol_id = ur.rol_id
+  where ur.usuario_id = ((select auth.jwt()) ->> 'usuario_id')::uuid
+    and rp.permiso = ${sql.raw(`'${permiso}'`)}
+)`;
+
+export const tipo_documento = pgEnum("tipo_documento", ["dni", "carne_extranjeria", "pasaporte", "otro"]);
+export const sexo = pgEnum("sexo", ["hombre", "mujer"]);
+export const estado_matricula = pgEnum("estado_matricula", ["pendiente", "activa", "retirada", "trasladada"]);
+
+// La persona: existe una sola vez, aunque se matricule muchos años
+export const alumnos = pgTable(
+  "alumnos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    colegio_id: uuid("colegio_id").notNull().references(() => colegios.id),
+    tipo_documento: tipo_documento("tipo_documento").notNull().default("dni"),
+    numero_documento: text("numero_documento").notNull(),
+    nombres: text("nombres").notNull(),
+    apellido_paterno: text("apellido_paterno").notNull(),
+    apellido_materno: text("apellido_materno"),
+    fecha_nacimiento: date("fecha_nacimiento").notNull(),
+    sexo: sexo("sexo").notNull(),
+    codigo_estudiante: text("codigo_estudiante"), // codigo SIAGIE, opcional
+    direccion: text("direccion"),
+    telefono: text("telefono"),
+    consentimiento_datos_en: timestamp("consentimiento_datos_en", { withTimezone: true }),
+    creado_en: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabla) => [
+    unique("alumnos_documento_unico").on(tabla.colegio_id, tabla.tipo_documento, tabla.numero_documento),
+    unique("alumnos_id_colegio_unico").on(tabla.id, tabla.colegio_id),
+    check("alumnos_dni_valido", sql`${tabla.tipo_documento} <> 'dni' or ${tabla.numero_documento} ~ '^[0-9]{8}$'`),
+    index("alumnos_apellidos_idx").on(tabla.colegio_id, tabla.apellido_paterno, tabla.apellido_materno),
+    pgPolicy("alumnos_ver_con_permiso", {
+      for: "select",
+      to: authenticatedRole,
+      using: sql`${tabla.colegio_id} = ${colegioDelToken} and ${conPermiso("matriculas.ver")}`,
+    }),
+  ],
+).enableRLS();
+
+// Padre, madre o tutor. Uno puede tener varios hijos en el colegio
+export const apoderados = pgTable(
+  "apoderados",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    colegio_id: uuid("colegio_id").notNull().references(() => colegios.id),
+    tipo_documento: tipo_documento("tipo_documento").notNull().default("dni"),
+    numero_documento: text("numero_documento").notNull(),
+    nombres: text("nombres").notNull(),
+    apellidos: text("apellidos").notNull(),
+    telefono: text("telefono"),
+    correo: text("correo"),
+    creado_en: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabla) => [
+    unique("apoderados_documento_unico").on(tabla.colegio_id, tabla.tipo_documento, tabla.numero_documento),
+    unique("apoderados_id_colegio_unico").on(tabla.id, tabla.colegio_id),
+    check("apoderados_dni_valido", sql`${tabla.tipo_documento} <> 'dni' or ${tabla.numero_documento} ~ '^[0-9]{8}$'`),
+    pgPolicy("apoderados_ver_con_permiso", {
+      for: "select",
+      to: authenticatedRole,
+      using: sql`${tabla.colegio_id} = ${colegioDelToken} and ${conPermiso("matriculas.ver")}`,
+    }),
+  ],
+).enableRLS();
+
+// Quien es apoderado de quien
+export const alumno_apoderados = pgTable(
+  "alumno_apoderados",
+  {
+    alumno_id: uuid("alumno_id").notNull(),
+    apoderado_id: uuid("apoderado_id").notNull(),
+    colegio_id: uuid("colegio_id").notNull().references(() => colegios.id),
+    parentesco: text("parentesco").notNull(),
+    es_principal: boolean("es_principal").notNull().default(false),
+  },
+  (tabla) => [
+    primaryKey({ columns: [tabla.alumno_id, tabla.apoderado_id] }),
+    foreignKey({
+      name: "alumno_apoderados_alumno_fk",
+      columns: [tabla.alumno_id, tabla.colegio_id],
+      foreignColumns: [alumnos.id, alumnos.colegio_id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "alumno_apoderados_apoderado_fk",
+      columns: [tabla.apoderado_id, tabla.colegio_id],
+      foreignColumns: [apoderados.id, apoderados.colegio_id],
+    }).onDelete("cascade"),
+    uniqueIndex("alumno_un_apoderado_principal").on(tabla.alumno_id).where(sql`${tabla.es_principal}`),
+    pgPolicy("alumno_apoderados_ver_con_permiso", {
+      for: "select",
+      to: authenticatedRole,
+      using: sql`${tabla.colegio_id} = ${colegioDelToken} and ${conPermiso("matriculas.ver")}`,
+    }),
+  ],
+).enableRLS();
+
+// La inscripcion de un alumno en una seccion, en un periodo
+export const matriculas = pgTable(
+  "matriculas",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    colegio_id: uuid("colegio_id").notNull().references(() => colegios.id),
+    alumno_id: uuid("alumno_id").notNull(),
+    periodo_id: uuid("periodo_id").notNull(),
+    seccion_id: uuid("seccion_id").notNull(),
+    estado: estado_matricula("estado").notNull().default("activa"),
+    fecha_matricula: date("fecha_matricula").notNull().defaultNow(),
+    fecha_retiro: date("fecha_retiro"),
+    motivo_retiro: text("motivo_retiro"),
+    registrado_por: uuid("registrado_por").references(() => usuarios.id),
+    creado_en: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabla) => [
+    foreignKey({
+      name: "matriculas_alumno_fk",
+      columns: [tabla.alumno_id, tabla.colegio_id],
+      foreignColumns: [alumnos.id, alumnos.colegio_id],
+    }),
+    foreignKey({
+      name: "matriculas_periodo_fk",
+      columns: [tabla.periodo_id, tabla.colegio_id],
+      foreignColumns: [periodos_academicos.id, periodos_academicos.colegio_id],
+    }),
+    foreignKey({
+      name: "matriculas_seccion_fk",
+      columns: [tabla.seccion_id, tabla.colegio_id],
+      foreignColumns: [secciones.id, secciones.colegio_id],
+    }),
+    unique("matriculas_id_colegio_unico").on(tabla.id, tabla.colegio_id),
+    uniqueIndex("matriculas_una_vigente_por_periodo")
+      .on(tabla.alumno_id, tabla.periodo_id)
+      .where(sql`${tabla.estado} in ('pendiente', 'activa')`),
+    check("matriculas_retiro_con_fecha", sql`${tabla.estado} not in ('retirada', 'trasladada') or ${tabla.fecha_retiro} is not null`),
+    index("matriculas_seccion_idx").on(tabla.seccion_id),
+    index("matriculas_periodo_idx").on(tabla.periodo_id),
+    pgPolicy("matriculas_ver_con_permiso", {
+      for: "select",
+      to: authenticatedRole,
+      using: sql`${tabla.colegio_id} = ${colegioDelToken} and ${conPermiso("matriculas.ver")}`,
+    }),
+  ],
+).enableRLS();
+
+// ===== Pagos =====
+// Los montos se guardan en CENTIMOS (enteros): S/ 350.00 se guarda como 35000.
+
+export const tipo_concepto = pgEnum("tipo_concepto", ["matricula", "pension", "otro"]);
+export const metodo_pago = pgEnum("metodo_pago", ["efectivo", "transferencia", "yape", "plin", "tarjeta", "otro"]);
+
+// Lo que el colegio cobra en un periodo: "Matrícula 2027", "Pensión marzo"...
+export const conceptos_pago = pgTable(
+  "conceptos_pago",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    colegio_id: uuid("colegio_id").notNull().references(() => colegios.id),
+    periodo_id: uuid("periodo_id").notNull(),
+    etapa_id: uuid("etapa_id"), // vacio = aplica a todas las etapas
+    nombre: text("nombre").notNull(),
+    tipo: tipo_concepto("tipo").notNull(),
+    monto_centimos: integer("monto_centimos").notNull(),
+    fecha_vencimiento: date("fecha_vencimiento").notNull(),
+    orden: integer("orden").notNull().default(0),
+    creado_en: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabla) => [
+    foreignKey({
+      name: "conceptos_periodo_fk",
+      columns: [tabla.periodo_id, tabla.colegio_id],
+      foreignColumns: [periodos_academicos.id, periodos_academicos.colegio_id],
+    }),
+    foreignKey({
+      name: "conceptos_etapa_fk",
+      columns: [tabla.etapa_id, tabla.colegio_id],
+      foreignColumns: [etapas.id, etapas.colegio_id],
+    }),
+    unique("conceptos_id_colegio_unico").on(tabla.id, tabla.colegio_id),
+    check("conceptos_monto_valido", sql`${tabla.monto_centimos} > 0`),
+    index("conceptos_periodo_idx").on(tabla.periodo_id),
+    verDeMiColegio("conceptos_ver_de_mi_colegio", tabla.colegio_id),
+  ],
+).enableRLS();
+
+// La deuda de un alumno por un concepto: "Ana debe la pensión de marzo"
+export const cuotas = pgTable(
+  "cuotas",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    colegio_id: uuid("colegio_id").notNull().references(() => colegios.id),
+    matricula_id: uuid("matricula_id").notNull(),
+    concepto_id: uuid("concepto_id").notNull(),
+    monto_centimos: integer("monto_centimos").notNull(),
+    descuento_centimos: integer("descuento_centimos").notNull().default(0),
+    motivo_descuento: text("motivo_descuento"),
+    fecha_vencimiento: date("fecha_vencimiento").notNull(),
+    creado_en: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabla) => [
+    foreignKey({
+      name: "cuotas_matricula_fk",
+      columns: [tabla.matricula_id, tabla.colegio_id],
+      foreignColumns: [matriculas.id, matriculas.colegio_id],
+    }),
+    foreignKey({
+      name: "cuotas_concepto_fk",
+      columns: [tabla.concepto_id, tabla.colegio_id],
+      foreignColumns: [conceptos_pago.id, conceptos_pago.colegio_id],
+    }),
+    unique("cuotas_matricula_concepto_unico").on(tabla.matricula_id, tabla.concepto_id),
+    unique("cuotas_id_colegio_unico").on(tabla.id, tabla.colegio_id),
+    check("cuotas_monto_valido", sql`${tabla.monto_centimos} > 0`),
+    check(
+      "cuotas_descuento_valido",
+      sql`${tabla.descuento_centimos} >= 0 and ${tabla.descuento_centimos} <= ${tabla.monto_centimos}`,
+    ),
+    check("cuotas_descuento_con_motivo", sql`${tabla.descuento_centimos} = 0 or ${tabla.motivo_descuento} is not null`),
+    index("cuotas_matricula_idx").on(tabla.matricula_id),
+    index("cuotas_vencimiento_idx").on(tabla.colegio_id, tabla.fecha_vencimiento),
+    pgPolicy("cuotas_ver_con_permiso", {
+      for: "select",
+      to: authenticatedRole,
+      using: sql`${tabla.colegio_id} = ${colegioDelToken} and ${conPermiso("pagos.ver")}`,
+    }),
+  ],
+).enableRLS();
+
+// Numero correlativo de recibos por colegio y serie: R001-000001, R001-000002...
+export const correlativos = pgTable(
+  "correlativos",
+  {
+    colegio_id: uuid("colegio_id").notNull().references(() => colegios.id),
+    serie: text("serie").notNull(),
+    ultimo_numero: integer("ultimo_numero").notNull().default(0),
+  },
+  (tabla) => [
+    primaryKey({ columns: [tabla.colegio_id, tabla.serie] }),
+    verDeMiColegio("correlativos_ver_de_mi_colegio", tabla.colegio_id),
+  ],
+).enableRLS();
+
+// Cada cobro. Nunca se borra: si hubo un error, se ANULA con motivo.
+export const pagos = pgTable(
+  "pagos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    colegio_id: uuid("colegio_id").notNull().references(() => colegios.id),
+    cuota_id: uuid("cuota_id").notNull(),
+    monto_centimos: integer("monto_centimos").notNull(),
+    fecha_pago: date("fecha_pago").notNull(),
+    metodo: metodo_pago("metodo").notNull(),
+    numero_operacion: text("numero_operacion"),
+    serie: text("serie").notNull(),
+    numero: integer("numero").notNull(),
+    registrado_por: uuid("registrado_por").references(() => usuarios.id),
+    anulado: boolean("anulado").notNull().default(false),
+    motivo_anulacion: text("motivo_anulacion"),
+    anulado_por: uuid("anulado_por").references(() => usuarios.id),
+    anulado_en: timestamp("anulado_en", { withTimezone: true }),
+    creado_en: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabla) => [
+    foreignKey({
+      name: "pagos_cuota_fk",
+      columns: [tabla.cuota_id, tabla.colegio_id],
+      foreignColumns: [cuotas.id, cuotas.colegio_id],
+    }),
+    unique("pagos_recibo_unico").on(tabla.colegio_id, tabla.serie, tabla.numero),
+    check("pagos_monto_valido", sql`${tabla.monto_centimos} > 0`),
+    check(
+      "pagos_anulacion_completa",
+      sql`not ${tabla.anulado} or (${tabla.motivo_anulacion} is not null and ${tabla.anulado_en} is not null)`,
+    ),
+    index("pagos_cuota_idx").on(tabla.cuota_id),
+    index("pagos_fecha_idx").on(tabla.colegio_id, tabla.fecha_pago),
+    pgPolicy("pagos_ver_con_permiso", {
+      for: "select",
+      to: authenticatedRole,
+      using: sql`${tabla.colegio_id} = ${colegioDelToken} and ${conPermiso("pagos.ver")}`,
+    }),
   ],
 ).enableRLS();

@@ -13,3 +13,12 @@ export function formatearFecha(fecha: string) {
     new Date(`${fecha}T00:00:00Z`),
   );
 }
+
+// Edad cumplida a hoy, a partir de "2015-06-20"
+export function calcularEdad(fechaNacimiento: string) {
+  const hoy = new Date();
+  const [anio, mes, dia] = fechaNacimiento.split("-").map(Number);
+  let edad = hoy.getFullYear() - anio;
+  if (hoy.getMonth() + 1 < mes || (hoy.getMonth() + 1 === mes && hoy.getDate() < dia)) edad--;
+  return edad;
+}

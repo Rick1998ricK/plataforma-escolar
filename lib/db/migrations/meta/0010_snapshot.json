@@ -1,0 +1,2249 @@
+{
+  "id": "d79c1c67-80d7-4990-b14a-01739612d5d2",
+  "prevId": "54d941f6-b27a-4892-b4a6-cd7c186728c1",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.alumno_apoderados": {
+      "name": "alumno_apoderados",
+      "schema": "",
+      "columns": {
+        "alumno_id": {
+          "name": "alumno_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "apoderado_id": {
+          "name": "apoderado_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "colegio_id": {
+          "name": "colegio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "parentesco": {
+          "name": "parentesco",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "es_principal": {
+          "name": "es_principal",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {
+        "alumno_un_apoderado_principal": {
+          "name": "alumno_un_apoderado_principal",
+          "columns": [
+            {
+              "expression": "alumno_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"alumno_apoderados\".\"es_principal\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "alumno_apoderados_colegio_id_colegios_id_fk": {
+          "name": "alumno_apoderados_colegio_id_colegios_id_fk",
+          "tableFrom": "alumno_apoderados",
+          "tableTo": "colegios",
+          "columnsFrom": [
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "alumno_apoderados_alumno_fk": {
+          "name": "alumno_apoderados_alumno_fk",
+          "tableFrom": "alumno_apoderados",
+          "tableTo": "alumnos",
+          "columnsFrom": [
+            "alumno_id",
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id",
+            "colegio_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "alumno_apoderados_apoderado_fk": {
+          "name": "alumno_apoderados_apoderado_fk",
+          "tableFrom": "alumno_apoderados",
+          "tableTo": "apoderados",
+          "columnsFrom": [
+            "apoderado_id",
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id",
+            "colegio_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "alumno_apoderados_alumno_id_apoderado_id_pk": {
+          "name": "alumno_apoderados_alumno_id_apoderado_id_pk",
+          "columns": [
+            "alumno_id",
+            "apoderado_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "alumno_apoderados_ver_con_permiso": {
+          "name": "alumno_apoderados_ver_con_permiso",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"alumno_apoderados\".\"colegio_id\" = ((select auth.jwt()) ->> 'colegio_id')::uuid and exists (\n  select 1 from usuario_roles ur\n  join rol_permisos rp on rp.rol_id = ur.rol_id\n  where ur.usuario_id = ((select auth.jwt()) ->> 'usuario_id')::uuid\n    and rp.permiso = 'matriculas.ver'\n)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.alumnos": {
+      "name": "alumnos",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "colegio_id": {
+          "name": "colegio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo_documento": {
+          "name": "tipo_documento",
+          "type": "tipo_documento",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'dni'"
+        },
+        "numero_documento": {
+          "name": "numero_documento",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombres": {
+          "name": "nombres",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "apellido_paterno": {
+          "name": "apellido_paterno",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "apellido_materno": {
+          "name": "apellido_materno",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fecha_nacimiento": {
+          "name": "fecha_nacimiento",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sexo": {
+          "name": "sexo",
+          "type": "sexo",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "codigo_estudiante": {
+          "name": "codigo_estudiante",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "direccion": {
+          "name": "direccion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "telefono": {
+          "name": "telefono",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "consentimiento_datos_en": {
+          "name": "consentimiento_datos_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "alumnos_apellidos_idx": {
+          "name": "alumnos_apellidos_idx",
+          "columns": [
+            {
+              "expression": "colegio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "apellido_paterno",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "apellido_materno",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "alumnos_colegio_id_colegios_id_fk": {
+          "name": "alumnos_colegio_id_colegios_id_fk",
+          "tableFrom": "alumnos",
+          "tableTo": "colegios",
+          "columnsFrom": [
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "alumnos_documento_unico": {
+          "name": "alumnos_documento_unico",
+          "nullsNotDistinct": false,
+          "columns": [
+            "colegio_id",
+            "tipo_documento",
+            "numero_documento"
+          ]
+        },
+        "alumnos_id_colegio_unico": {
+          "name": "alumnos_id_colegio_unico",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "colegio_id"
+          ]
+        }
+      },
+      "policies": {
+        "alumnos_ver_con_permiso": {
+          "name": "alumnos_ver_con_permiso",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"alumnos\".\"colegio_id\" = ((select auth.jwt()) ->> 'colegio_id')::uuid and exists (\n  select 1 from usuario_roles ur\n  join rol_permisos rp on rp.rol_id = ur.rol_id\n  where ur.usuario_id = ((select auth.jwt()) ->> 'usuario_id')::uuid\n    and rp.permiso = 'matriculas.ver'\n)"
+        }
+      },
+      "checkConstraints": {
+        "alumnos_dni_valido": {
+          "name": "alumnos_dni_valido",
+          "value": "\"alumnos\".\"tipo_documento\" <> 'dni' or \"alumnos\".\"numero_documento\" ~ '^[0-9]{8}$'"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.apoderados": {
+      "name": "apoderados",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "colegio_id": {
+          "name": "colegio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo_documento": {
+          "name": "tipo_documento",
+          "type": "tipo_documento",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'dni'"
+        },
+        "numero_documento": {
+          "name": "numero_documento",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombres": {
+          "name": "nombres",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "apellidos": {
+          "name": "apellidos",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "telefono": {
+          "name": "telefono",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "correo": {
+          "name": "correo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "apoderados_colegio_id_colegios_id_fk": {
+          "name": "apoderados_colegio_id_colegios_id_fk",
+          "tableFrom": "apoderados",
+          "tableTo": "colegios",
+          "columnsFrom": [
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "apoderados_documento_unico": {
+          "name": "apoderados_documento_unico",
+          "nullsNotDistinct": false,
+          "columns": [
+            "colegio_id",
+            "tipo_documento",
+            "numero_documento"
+          ]
+        },
+        "apoderados_id_colegio_unico": {
+          "name": "apoderados_id_colegio_unico",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "colegio_id"
+          ]
+        }
+      },
+      "policies": {
+        "apoderados_ver_con_permiso": {
+          "name": "apoderados_ver_con_permiso",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"apoderados\".\"colegio_id\" = ((select auth.jwt()) ->> 'colegio_id')::uuid and exists (\n  select 1 from usuario_roles ur\n  join rol_permisos rp on rp.rol_id = ur.rol_id\n  where ur.usuario_id = ((select auth.jwt()) ->> 'usuario_id')::uuid\n    and rp.permiso = 'matriculas.ver'\n)"
+        }
+      },
+      "checkConstraints": {
+        "apoderados_dni_valido": {
+          "name": "apoderados_dni_valido",
+          "value": "\"apoderados\".\"tipo_documento\" <> 'dni' or \"apoderados\".\"numero_documento\" ~ '^[0-9]{8}$'"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.colegios": {
+      "name": "colegios",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subdominio": {
+          "name": "subdominio",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "logo_url": {
+          "name": "logo_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "color_primario": {
+          "name": "color_primario",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "activo": {
+          "name": "activo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "actualizado_en": {
+          "name": "actualizado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "colegios_subdominio_unique": {
+          "name": "colegios_subdominio_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "subdominio"
+          ]
+        }
+      },
+      "policies": {
+        "colegios_ver_el_propio": {
+          "name": "colegios_ver_el_propio",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"colegios\".\"id\" = ((select auth.jwt()) ->> 'colegio_id')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.conceptos_pago": {
+      "name": "conceptos_pago",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "colegio_id": {
+          "name": "colegio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "periodo_id": {
+          "name": "periodo_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "etapa_id": {
+          "name": "etapa_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "tipo_concepto",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "monto_centimos": {
+          "name": "monto_centimos",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fecha_vencimiento": {
+          "name": "fecha_vencimiento",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "orden": {
+          "name": "orden",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "conceptos_periodo_idx": {
+          "name": "conceptos_periodo_idx",
+          "columns": [
+            {
+              "expression": "periodo_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "conceptos_pago_colegio_id_colegios_id_fk": {
+          "name": "conceptos_pago_colegio_id_colegios_id_fk",
+          "tableFrom": "conceptos_pago",
+          "tableTo": "colegios",
+          "columnsFrom": [
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "conceptos_periodo_fk": {
+          "name": "conceptos_periodo_fk",
+          "tableFrom": "conceptos_pago",
+          "tableTo": "periodos_academicos",
+          "columnsFrom": [
+            "periodo_id",
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id",
+            "colegio_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "conceptos_etapa_fk": {
+          "name": "conceptos_etapa_fk",
+          "tableFrom": "conceptos_pago",
+          "tableTo": "etapas",
+          "columnsFrom": [
+            "etapa_id",
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id",
+            "colegio_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "conceptos_id_colegio_unico": {
+          "name": "conceptos_id_colegio_unico",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "colegio_id"
+          ]
+        }
+      },
+      "policies": {
+        "conceptos_ver_de_mi_colegio": {
+          "name": "conceptos_ver_de_mi_colegio",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"conceptos_pago\".\"colegio_id\" = ((select auth.jwt()) ->> 'colegio_id')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "conceptos_monto_valido": {
+          "name": "conceptos_monto_valido",
+          "value": "\"conceptos_pago\".\"monto_centimos\" > 0"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.correlativos": {
+      "name": "correlativos",
+      "schema": "",
+      "columns": {
+        "colegio_id": {
+          "name": "colegio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "serie": {
+          "name": "serie",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ultimo_numero": {
+          "name": "ultimo_numero",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "correlativos_colegio_id_colegios_id_fk": {
+          "name": "correlativos_colegio_id_colegios_id_fk",
+          "tableFrom": "correlativos",
+          "tableTo": "colegios",
+          "columnsFrom": [
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "correlativos_colegio_id_serie_pk": {
+          "name": "correlativos_colegio_id_serie_pk",
+          "columns": [
+            "colegio_id",
+            "serie"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "correlativos_ver_de_mi_colegio": {
+          "name": "correlativos_ver_de_mi_colegio",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"correlativos\".\"colegio_id\" = ((select auth.jwt()) ->> 'colegio_id')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.cuotas": {
+      "name": "cuotas",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "colegio_id": {
+          "name": "colegio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "matricula_id": {
+          "name": "matricula_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "concepto_id": {
+          "name": "concepto_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "monto_centimos": {
+          "name": "monto_centimos",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "descuento_centimos": {
+          "name": "descuento_centimos",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "motivo_descuento": {
+          "name": "motivo_descuento",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fecha_vencimiento": {
+          "name": "fecha_vencimiento",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "cuotas_matricula_idx": {
+          "name": "cuotas_matricula_idx",
+          "columns": [
+            {
+              "expression": "matricula_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "cuotas_vencimiento_idx": {
+          "name": "cuotas_vencimiento_idx",
+          "columns": [
+            {
+              "expression": "colegio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "fecha_vencimiento",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "cuotas_colegio_id_colegios_id_fk": {
+          "name": "cuotas_colegio_id_colegios_id_fk",
+          "tableFrom": "cuotas",
+          "tableTo": "colegios",
+          "columnsFrom": [
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "cuotas_matricula_fk": {
+          "name": "cuotas_matricula_fk",
+          "tableFrom": "cuotas",
+          "tableTo": "matriculas",
+          "columnsFrom": [
+            "matricula_id",
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id",
+            "colegio_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "cuotas_concepto_fk": {
+          "name": "cuotas_concepto_fk",
+          "tableFrom": "cuotas",
+          "tableTo": "conceptos_pago",
+          "columnsFrom": [
+            "concepto_id",
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id",
+            "colegio_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "cuotas_matricula_concepto_unico": {
+          "name": "cuotas_matricula_concepto_unico",
+          "nullsNotDistinct": false,
+          "columns": [
+            "matricula_id",
+            "concepto_id"
+          ]
+        },
+        "cuotas_id_colegio_unico": {
+          "name": "cuotas_id_colegio_unico",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "colegio_id"
+          ]
+        }
+      },
+      "policies": {
+        "cuotas_ver_con_permiso": {
+          "name": "cuotas_ver_con_permiso",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"cuotas\".\"colegio_id\" = ((select auth.jwt()) ->> 'colegio_id')::uuid and exists (\n  select 1 from usuario_roles ur\n  join rol_permisos rp on rp.rol_id = ur.rol_id\n  where ur.usuario_id = ((select auth.jwt()) ->> 'usuario_id')::uuid\n    and rp.permiso = 'pagos.ver'\n)"
+        }
+      },
+      "checkConstraints": {
+        "cuotas_monto_valido": {
+          "name": "cuotas_monto_valido",
+          "value": "\"cuotas\".\"monto_centimos\" > 0"
+        },
+        "cuotas_descuento_valido": {
+          "name": "cuotas_descuento_valido",
+          "value": "\"cuotas\".\"descuento_centimos\" >= 0 and \"cuotas\".\"descuento_centimos\" <= \"cuotas\".\"monto_centimos\""
+        },
+        "cuotas_descuento_con_motivo": {
+          "name": "cuotas_descuento_con_motivo",
+          "value": "\"cuotas\".\"descuento_centimos\" = 0 or \"cuotas\".\"motivo_descuento\" is not null"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.etapas": {
+      "name": "etapas",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "colegio_id": {
+          "name": "colegio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "periodo_id": {
+          "name": "periodo_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "modalidad": {
+          "name": "modalidad",
+          "type": "modalidad",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "orden": {
+          "name": "orden",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "etapas_colegio_id_colegios_id_fk": {
+          "name": "etapas_colegio_id_colegios_id_fk",
+          "tableFrom": "etapas",
+          "tableTo": "colegios",
+          "columnsFrom": [
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "etapas_periodo_fk": {
+          "name": "etapas_periodo_fk",
+          "tableFrom": "etapas",
+          "tableTo": "periodos_academicos",
+          "columnsFrom": [
+            "periodo_id",
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id",
+            "colegio_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "etapas_periodo_nombre_unico": {
+          "name": "etapas_periodo_nombre_unico",
+          "nullsNotDistinct": false,
+          "columns": [
+            "periodo_id",
+            "nombre"
+          ]
+        },
+        "etapas_id_colegio_unico": {
+          "name": "etapas_id_colegio_unico",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "colegio_id"
+          ]
+        }
+      },
+      "policies": {
+        "etapas_ver_de_mi_colegio": {
+          "name": "etapas_ver_de_mi_colegio",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"etapas\".\"colegio_id\" = ((select auth.jwt()) ->> 'colegio_id')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.grados": {
+      "name": "grados",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "colegio_id": {
+          "name": "colegio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "etapa_id": {
+          "name": "etapa_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "orden": {
+          "name": "orden",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "grados_colegio_id_colegios_id_fk": {
+          "name": "grados_colegio_id_colegios_id_fk",
+          "tableFrom": "grados",
+          "tableTo": "colegios",
+          "columnsFrom": [
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "grados_etapa_fk": {
+          "name": "grados_etapa_fk",
+          "tableFrom": "grados",
+          "tableTo": "etapas",
+          "columnsFrom": [
+            "etapa_id",
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id",
+            "colegio_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "grados_etapa_nombre_unico": {
+          "name": "grados_etapa_nombre_unico",
+          "nullsNotDistinct": false,
+          "columns": [
+            "etapa_id",
+            "nombre"
+          ]
+        },
+        "grados_id_colegio_unico": {
+          "name": "grados_id_colegio_unico",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "colegio_id"
+          ]
+        }
+      },
+      "policies": {
+        "grados_ver_de_mi_colegio": {
+          "name": "grados_ver_de_mi_colegio",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"grados\".\"colegio_id\" = ((select auth.jwt()) ->> 'colegio_id')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.matriculas": {
+      "name": "matriculas",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "colegio_id": {
+          "name": "colegio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "alumno_id": {
+          "name": "alumno_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "periodo_id": {
+          "name": "periodo_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seccion_id": {
+          "name": "seccion_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "estado": {
+          "name": "estado",
+          "type": "estado_matricula",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'activa'"
+        },
+        "fecha_matricula": {
+          "name": "fecha_matricula",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "fecha_retiro": {
+          "name": "fecha_retiro",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "motivo_retiro": {
+          "name": "motivo_retiro",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "registrado_por": {
+          "name": "registrado_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "matriculas_una_vigente_por_periodo": {
+          "name": "matriculas_una_vigente_por_periodo",
+          "columns": [
+            {
+              "expression": "alumno_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "periodo_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"matriculas\".\"estado\" in ('pendiente', 'activa')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "matriculas_seccion_idx": {
+          "name": "matriculas_seccion_idx",
+          "columns": [
+            {
+              "expression": "seccion_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "matriculas_periodo_idx": {
+          "name": "matriculas_periodo_idx",
+          "columns": [
+            {
+              "expression": "periodo_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "matriculas_colegio_id_colegios_id_fk": {
+          "name": "matriculas_colegio_id_colegios_id_fk",
+          "tableFrom": "matriculas",
+          "tableTo": "colegios",
+          "columnsFrom": [
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "matriculas_registrado_por_usuarios_id_fk": {
+          "name": "matriculas_registrado_por_usuarios_id_fk",
+          "tableFrom": "matriculas",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "registrado_por"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "matriculas_alumno_fk": {
+          "name": "matriculas_alumno_fk",
+          "tableFrom": "matriculas",
+          "tableTo": "alumnos",
+          "columnsFrom": [
+            "alumno_id",
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id",
+            "colegio_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "matriculas_periodo_fk": {
+          "name": "matriculas_periodo_fk",
+          "tableFrom": "matriculas",
+          "tableTo": "periodos_academicos",
+          "columnsFrom": [
+            "periodo_id",
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id",
+            "colegio_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "matriculas_seccion_fk": {
+          "name": "matriculas_seccion_fk",
+          "tableFrom": "matriculas",
+          "tableTo": "secciones",
+          "columnsFrom": [
+            "seccion_id",
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id",
+            "colegio_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "matriculas_id_colegio_unico": {
+          "name": "matriculas_id_colegio_unico",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "colegio_id"
+          ]
+        }
+      },
+      "policies": {
+        "matriculas_ver_con_permiso": {
+          "name": "matriculas_ver_con_permiso",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"matriculas\".\"colegio_id\" = ((select auth.jwt()) ->> 'colegio_id')::uuid and exists (\n  select 1 from usuario_roles ur\n  join rol_permisos rp on rp.rol_id = ur.rol_id\n  where ur.usuario_id = ((select auth.jwt()) ->> 'usuario_id')::uuid\n    and rp.permiso = 'matriculas.ver'\n)"
+        }
+      },
+      "checkConstraints": {
+        "matriculas_retiro_con_fecha": {
+          "name": "matriculas_retiro_con_fecha",
+          "value": "\"matriculas\".\"estado\" not in ('retirada', 'trasladada') or \"matriculas\".\"fecha_retiro\" is not null"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.pagos": {
+      "name": "pagos",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "colegio_id": {
+          "name": "colegio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cuota_id": {
+          "name": "cuota_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "monto_centimos": {
+          "name": "monto_centimos",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fecha_pago": {
+          "name": "fecha_pago",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "metodo": {
+          "name": "metodo",
+          "type": "metodo_pago",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "numero_operacion": {
+          "name": "numero_operacion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "serie": {
+          "name": "serie",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "numero": {
+          "name": "numero",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "registrado_por": {
+          "name": "registrado_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "anulado": {
+          "name": "anulado",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "motivo_anulacion": {
+          "name": "motivo_anulacion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "anulado_por": {
+          "name": "anulado_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "anulado_en": {
+          "name": "anulado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "pagos_cuota_idx": {
+          "name": "pagos_cuota_idx",
+          "columns": [
+            {
+              "expression": "cuota_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pagos_fecha_idx": {
+          "name": "pagos_fecha_idx",
+          "columns": [
+            {
+              "expression": "colegio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "fecha_pago",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pagos_colegio_id_colegios_id_fk": {
+          "name": "pagos_colegio_id_colegios_id_fk",
+          "tableFrom": "pagos",
+          "tableTo": "colegios",
+          "columnsFrom": [
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "pagos_registrado_por_usuarios_id_fk": {
+          "name": "pagos_registrado_por_usuarios_id_fk",
+          "tableFrom": "pagos",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "registrado_por"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "pagos_anulado_por_usuarios_id_fk": {
+          "name": "pagos_anulado_por_usuarios_id_fk",
+          "tableFrom": "pagos",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "anulado_por"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "pagos_cuota_fk": {
+          "name": "pagos_cuota_fk",
+          "tableFrom": "pagos",
+          "tableTo": "cuotas",
+          "columnsFrom": [
+            "cuota_id",
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id",
+            "colegio_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "pagos_recibo_unico": {
+          "name": "pagos_recibo_unico",
+          "nullsNotDistinct": false,
+          "columns": [
+            "colegio_id",
+            "serie",
+            "numero"
+          ]
+        }
+      },
+      "policies": {
+        "pagos_ver_con_permiso": {
+          "name": "pagos_ver_con_permiso",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"pagos\".\"colegio_id\" = ((select auth.jwt()) ->> 'colegio_id')::uuid and exists (\n  select 1 from usuario_roles ur\n  join rol_permisos rp on rp.rol_id = ur.rol_id\n  where ur.usuario_id = ((select auth.jwt()) ->> 'usuario_id')::uuid\n    and rp.permiso = 'pagos.ver'\n)"
+        }
+      },
+      "checkConstraints": {
+        "pagos_monto_valido": {
+          "name": "pagos_monto_valido",
+          "value": "\"pagos\".\"monto_centimos\" > 0"
+        },
+        "pagos_anulacion_completa": {
+          "name": "pagos_anulacion_completa",
+          "value": "not \"pagos\".\"anulado\" or (\"pagos\".\"motivo_anulacion\" is not null and \"pagos\".\"anulado_en\" is not null)"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.periodos_academicos": {
+      "name": "periodos_academicos",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "colegio_id": {
+          "name": "colegio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fecha_inicio": {
+          "name": "fecha_inicio",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fecha_fin": {
+          "name": "fecha_fin",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "estado": {
+          "name": "estado",
+          "type": "estado_periodo",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'planificado'"
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "periodos_un_solo_activo": {
+          "name": "periodos_un_solo_activo",
+          "columns": [
+            {
+              "expression": "colegio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"periodos_academicos\".\"estado\" = 'activo'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "periodos_academicos_colegio_id_colegios_id_fk": {
+          "name": "periodos_academicos_colegio_id_colegios_id_fk",
+          "tableFrom": "periodos_academicos",
+          "tableTo": "colegios",
+          "columnsFrom": [
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "periodos_colegio_nombre_unico": {
+          "name": "periodos_colegio_nombre_unico",
+          "nullsNotDistinct": false,
+          "columns": [
+            "colegio_id",
+            "nombre"
+          ]
+        },
+        "periodos_id_colegio_unico": {
+          "name": "periodos_id_colegio_unico",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "colegio_id"
+          ]
+        }
+      },
+      "policies": {
+        "periodos_ver_de_mi_colegio": {
+          "name": "periodos_ver_de_mi_colegio",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"periodos_academicos\".\"colegio_id\" = ((select auth.jwt()) ->> 'colegio_id')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "periodos_fechas_validas": {
+          "name": "periodos_fechas_validas",
+          "value": "\"periodos_academicos\".\"fecha_fin\" > \"periodos_academicos\".\"fecha_inicio\""
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.rol_permisos": {
+      "name": "rol_permisos",
+      "schema": "",
+      "columns": {
+        "rol_id": {
+          "name": "rol_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "permiso": {
+          "name": "permiso",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "colegio_id": {
+          "name": "colegio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "rol_permisos_rol_id_roles_id_fk": {
+          "name": "rol_permisos_rol_id_roles_id_fk",
+          "tableFrom": "rol_permisos",
+          "tableTo": "roles",
+          "columnsFrom": [
+            "rol_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "rol_permisos_colegio_id_colegios_id_fk": {
+          "name": "rol_permisos_colegio_id_colegios_id_fk",
+          "tableFrom": "rol_permisos",
+          "tableTo": "colegios",
+          "columnsFrom": [
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "rol_permisos_rol_id_permiso_pk": {
+          "name": "rol_permisos_rol_id_permiso_pk",
+          "columns": [
+            "rol_id",
+            "permiso"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "rol_permisos_ver_de_mi_colegio": {
+          "name": "rol_permisos_ver_de_mi_colegio",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"rol_permisos\".\"colegio_id\" = ((select auth.jwt()) ->> 'colegio_id')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.roles": {
+      "name": "roles",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "colegio_id": {
+          "name": "colegio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "descripcion": {
+          "name": "descripcion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "roles_colegio_id_colegios_id_fk": {
+          "name": "roles_colegio_id_colegios_id_fk",
+          "tableFrom": "roles",
+          "tableTo": "colegios",
+          "columnsFrom": [
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "roles_colegio_nombre_unico": {
+          "name": "roles_colegio_nombre_unico",
+          "nullsNotDistinct": false,
+          "columns": [
+            "colegio_id",
+            "nombre"
+          ]
+        }
+      },
+      "policies": {
+        "roles_ver_de_mi_colegio": {
+          "name": "roles_ver_de_mi_colegio",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"roles\".\"colegio_id\" = ((select auth.jwt()) ->> 'colegio_id')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.secciones": {
+      "name": "secciones",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "colegio_id": {
+          "name": "colegio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "grado_id": {
+          "name": "grado_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vacantes": {
+          "name": "vacantes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 30
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "secciones_colegio_id_colegios_id_fk": {
+          "name": "secciones_colegio_id_colegios_id_fk",
+          "tableFrom": "secciones",
+          "tableTo": "colegios",
+          "columnsFrom": [
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "secciones_grado_fk": {
+          "name": "secciones_grado_fk",
+          "tableFrom": "secciones",
+          "tableTo": "grados",
+          "columnsFrom": [
+            "grado_id",
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id",
+            "colegio_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "secciones_grado_nombre_unico": {
+          "name": "secciones_grado_nombre_unico",
+          "nullsNotDistinct": false,
+          "columns": [
+            "grado_id",
+            "nombre"
+          ]
+        },
+        "secciones_id_colegio_unico": {
+          "name": "secciones_id_colegio_unico",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "colegio_id"
+          ]
+        }
+      },
+      "policies": {
+        "secciones_ver_de_mi_colegio": {
+          "name": "secciones_ver_de_mi_colegio",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"secciones\".\"colegio_id\" = ((select auth.jwt()) ->> 'colegio_id')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "secciones_vacantes_validas": {
+          "name": "secciones_vacantes_validas",
+          "value": "\"secciones\".\"vacantes\" >= 0"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.usuario_roles": {
+      "name": "usuario_roles",
+      "schema": "",
+      "columns": {
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rol_id": {
+          "name": "rol_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "colegio_id": {
+          "name": "colegio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "usuario_roles_usuario_id_usuarios_id_fk": {
+          "name": "usuario_roles_usuario_id_usuarios_id_fk",
+          "tableFrom": "usuario_roles",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "usuario_roles_rol_id_roles_id_fk": {
+          "name": "usuario_roles_rol_id_roles_id_fk",
+          "tableFrom": "usuario_roles",
+          "tableTo": "roles",
+          "columnsFrom": [
+            "rol_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "usuario_roles_colegio_id_colegios_id_fk": {
+          "name": "usuario_roles_colegio_id_colegios_id_fk",
+          "tableFrom": "usuario_roles",
+          "tableTo": "colegios",
+          "columnsFrom": [
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "usuario_roles_usuario_id_rol_id_pk": {
+          "name": "usuario_roles_usuario_id_rol_id_pk",
+          "columns": [
+            "usuario_id",
+            "rol_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "usuario_roles_ver_de_mi_colegio": {
+          "name": "usuario_roles_ver_de_mi_colegio",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"usuario_roles\".\"colegio_id\" = ((select auth.jwt()) ->> 'colegio_id')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.usuarios": {
+      "name": "usuarios",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "auth_id": {
+          "name": "auth_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "colegio_id": {
+          "name": "colegio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombres": {
+          "name": "nombres",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "apellidos": {
+          "name": "apellidos",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "activo": {
+          "name": "activo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "usuarios_auth_id_users_id_fk": {
+          "name": "usuarios_auth_id_users_id_fk",
+          "tableFrom": "usuarios",
+          "tableTo": "users",
+          "schemaTo": "auth",
+          "columnsFrom": [
+            "auth_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "usuarios_colegio_id_colegios_id_fk": {
+          "name": "usuarios_colegio_id_colegios_id_fk",
+          "tableFrom": "usuarios",
+          "tableTo": "colegios",
+          "columnsFrom": [
+            "colegio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "usuarios_auth_colegio_unico": {
+          "name": "usuarios_auth_colegio_unico",
+          "nullsNotDistinct": false,
+          "columns": [
+            "auth_id",
+            "colegio_id"
+          ]
+        }
+      },
+      "policies": {
+        "usuarios_ver_de_mi_colegio": {
+          "name": "usuarios_ver_de_mi_colegio",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"usuarios\".\"colegio_id\" = ((select auth.jwt()) ->> 'colegio_id')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    }
+  },
+  "enums": {
+    "public.estado_matricula": {
+      "name": "estado_matricula",
+      "schema": "public",
+      "values": [
+        "pendiente",
+        "activa",
+        "retirada",
+        "trasladada"
+      ]
+    },
+    "public.estado_periodo": {
+      "name": "estado_periodo",
+      "schema": "public",
+      "values": [
+        "planificado",
+        "activo",
+        "cerrado"
+      ]
+    },
+    "public.metodo_pago": {
+      "name": "metodo_pago",
+      "schema": "public",
+      "values": [
+        "efectivo",
+        "transferencia",
+        "yape",
+        "plin",
+        "tarjeta",
+        "otro"
+      ]
+    },
+    "public.modalidad": {
+      "name": "modalidad",
+      "schema": "public",
+      "values": [
+        "ebr",
+        "eba"
+      ]
+    },
+    "public.sexo": {
+      "name": "sexo",
+      "schema": "public",
+      "values": [
+        "hombre",
+        "mujer"
+      ]
+    },
+    "public.tipo_concepto": {
+      "name": "tipo_concepto",
+      "schema": "public",
+      "values": [
+        "matricula",
+        "pension",
+        "otro"
+      ]
+    },
+    "public.tipo_documento": {
+      "name": "tipo_documento",
+      "schema": "public",
+      "values": [
+        "dni",
+        "carne_extranjeria",
+        "pasaporte",
+        "otro"
+      ]
+    }
+  },
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

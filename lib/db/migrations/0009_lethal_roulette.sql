@@ -1,0 +1,1 @@
+ALTER TABLE "matriculas" ADD CONSTRAINT "matriculas_id_colegio_unico" UNIQUE("id","colegio_id");

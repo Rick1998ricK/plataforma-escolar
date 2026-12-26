@@ -1,15 +1,24 @@
 import { CalendarCheck, TriangleAlert, Users, Wallet } from "lucide-react";
 import { obtenerSesion } from "@/lib/auth/sesion";
-
-const INDICADORES = [
-  { titulo: "Matriculados", valor: "—", nota: "Llega con el módulo de matrícula", icono: Users, destacado: false },
-  { titulo: "Cobrado este mes", valor: "—", nota: "Llega con el módulo de pagos", icono: Wallet, destacado: true },
-  { titulo: "Morosidad", valor: "—", nota: "Llega con el módulo de pagos", icono: TriangleAlert, destacado: false },
-  { titulo: "Asistencia de hoy", valor: "—", nota: "Llega con el módulo de asistencia", icono: CalendarCheck, destacado: false },
-];
+import { contarMatriculados, obtenerPeriodoActivo } from "@/lib/services/matriculas";
 
 export default async function PaginaResumen() {
   const sesion = await obtenerSesion();
+  const periodo = sesion ? await obtenerPeriodoActivo(sesion.colegio_id) : null;
+  const matriculados = sesion && periodo ? await contarMatriculados(sesion.colegio_id, periodo.id) : null;
+
+  const indicadores = [
+    {
+      titulo: "Matriculados",
+      valor: matriculados === null ? "—" : String(matriculados),
+      nota: periodo ? `Periodo ${periodo.nombre}` : "Sin periodo activo",
+      icono: Users,
+      destacado: false,
+    },
+    { titulo: "Cobrado este mes", valor: "—", nota: "Llega con el módulo de pagos", icono: Wallet, destacado: true },
+    { titulo: "Morosidad", valor: "—", nota: "Llega con el módulo de pagos", icono: TriangleAlert, destacado: false },
+    { titulo: "Asistencia de hoy", valor: "—", nota: "Llega con el módulo de asistencia", icono: CalendarCheck, destacado: false },
+  ];
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -19,7 +28,7 @@ export default async function PaginaResumen() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        {INDICADORES.map((indicador) => {
+        {indicadores.map((indicador) => {
           const Icono = indicador.icono;
           return (
             <div
