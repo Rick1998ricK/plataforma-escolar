@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { db } from "@/lib/db";
-import { rol_permisos, usuario_roles } from "@/lib/db/schema";
+import { rol_permisos, usuario_roles, usuarios } from "@/lib/db/schema";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import type { Permiso } from "./permisos";
 
@@ -13,6 +13,15 @@ export const obtenerSesion = cache(async () => {
   const pulsera = data?.claims as Record<string, unknown> | undefined;
 
   if (!pulsera?.colegio_id || !pulsera?.usuario_id) return null;
+
+  // La pulsera dura hasta una hora: revisamos que el usuario siga activo,
+  // asi desactivar a alguien surte efecto de inmediato
+  const [usuario] = await db
+    .select({ activo: usuarios.activo })
+    .from(usuarios)
+    .where(and(eq(usuarios.id, String(pulsera.usuario_id)), eq(usuarios.colegio_id, String(pulsera.colegio_id))))
+    .limit(1);
+  if (!usuario?.activo) return null;
 
   return {
     correo: String(pulsera.email ?? ""),
@@ -45,11 +54,12 @@ export async function tienePermiso(permiso: Permiso) {
   return (await obtenerPermisos()).has(permiso);
 }
 
-// Para paginas y acciones: si no tiene el permiso, no pasa
+// Para paginas: si no tiene el permiso, no pasa.
+// Va al panel (no a /login): con una cuenta desactivada, el vigilante
+// la devolveria desde /login al panel y se haria un bucle.
 export async function exigirPermiso(permiso: Permiso) {
   const sesion = await obtenerSesion();
-  if (!sesion) redirect("/login");
-  if (!(await tienePermiso(permiso))) redirect("/panel");
+  if (!sesion || !(await tienePermiso(permiso))) redirect("/panel");
   return sesion;
 }
 

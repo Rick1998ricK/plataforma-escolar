@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { BarraLateral } from "@/components/panel/barra-lateral";
 import { BotonCerrarSesion } from "@/components/panel/boton-cerrar-sesion";
 import { Cabecera } from "@/components/panel/cabecera";
@@ -11,18 +10,17 @@ import { obtenerIniciales } from "@/lib/utils";
 
 export default async function LayoutColegio({ children }: { children: React.ReactNode }) {
   const sesion = await obtenerSesion();
-  if (!sesion) redirect("/login");
-
   const colegio = await obtenerColegioActual();
 
-  // La pulsera es de otro colegio (o se entro sin subdominio)
-  if (!colegio || colegio.id !== sesion.colegio_id) {
+  // Cuenta desactivada, sin ficha en este colegio, o pulsera de otro colegio.
+  // (Si no hay sesion, el vigilante ya lo mando al login antes de llegar aqui.)
+  if (!sesion || !colegio || colegio.id !== sesion.colegio_id) {
     return (
       <main className="flex min-h-screen items-center justify-center p-4">
         <div className="max-w-sm rounded-xl border border-border bg-card p-6 text-center">
           <h1 className="text-lg font-semibold">No tienes acceso a este colegio</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Tu cuenta pertenece a otra institución. Ingresa desde la dirección de tu colegio.
+            Tu cuenta no está activa en esta institución. Si crees que es un error, comunícate con la dirección del colegio.
           </p>
           <div className="mt-4">
             <BotonCerrarSesion conTexto />
