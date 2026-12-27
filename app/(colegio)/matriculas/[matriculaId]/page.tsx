@@ -10,6 +10,7 @@ import { TIPOS_DOCUMENTO } from "@/lib/validaciones/matriculas";
 import { ESTADOS_MATRICULA } from "../estados";
 import { EstadoCuentaAlumno } from "./estado-cuenta";
 import { GestionMatricula } from "./gestion-matricula";
+import { NotasAlumno } from "./notas-alumno";
 
 export default async function PaginaFicha({ params }: { params: Promise<{ matriculaId: string }> }) {
   const sesion = await exigirPermiso("matriculas.ver");
@@ -114,6 +115,8 @@ export default async function PaginaFicha({ params }: { params: Promise<{ matric
           )}
         </section>
       </div>
+
+      <NotasAlumno colegioId={sesion.colegio_id} matriculaId={ficha.id} />
 
       {estadoCuenta && (
         <EstadoCuentaAlumno estadoCuenta={estadoCuenta} puedeCobrar={puedeCobrar} puedeAnular={puedeAnular} hoy={hoyLima()} />

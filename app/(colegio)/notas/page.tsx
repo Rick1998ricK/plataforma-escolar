@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Table2 } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { obtenerSesion, tienePermiso } from "@/lib/auth/sesion";
@@ -20,11 +20,22 @@ export default async function PaginaNotas() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Notas</h1>
-        <p className="text-sm text-muted-foreground">
-          {gestiona ? "Todos los cursos del periodo activo." : "Tus cursos asignados en el periodo activo."}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">Notas</h1>
+          <p className="text-sm text-muted-foreground">
+            {gestiona ? "Todos los cursos del periodo activo." : "Tus cursos asignados en el periodo activo."}
+          </p>
+        </div>
+        {gestiona && (
+          <Link
+            href="/notas/consolidado"
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm hover:bg-accent"
+          >
+            <Table2 className="size-4" />
+            Consolidado por sección
+          </Link>
+        )}
       </div>
 
       {cursos.length === 0 ? (
