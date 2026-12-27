@@ -616,3 +616,33 @@ export const notas = pgTable(
     verDeMiColegio("notas_ver_de_mi_colegio", tabla.colegio_id),
   ],
 ).enableRLS();
+
+
+// ===== Asistencia =====
+
+export const estado_asistencia = pgEnum("estado_asistencia", ["presente", "tarde", "falta", "justificada"]);
+
+// La asistencia de un alumno (su matricula) en un dia
+export const asistencias = pgTable(
+  "asistencias",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    colegio_id: uuid("colegio_id").notNull().references(() => colegios.id),
+    matricula_id: uuid("matricula_id").notNull(),
+    fecha: date("fecha").notNull(),
+    estado: estado_asistencia("estado").notNull(),
+    observacion: text("observacion"), // por ejemplo, el motivo de la justificacion
+    registrado_por: uuid("registrado_por").references(() => usuarios.id),
+    actualizado_en: timestamp("actualizado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabla) => [
+    foreignKey({
+      name: "asistencias_matricula_fk",
+      columns: [tabla.matricula_id, tabla.colegio_id],
+      foreignColumns: [matriculas.id, matriculas.colegio_id],
+    }),
+    unique("asistencias_una_por_dia").on(tabla.matricula_id, tabla.fecha),
+    index("asistencias_colegio_fecha_idx").on(tabla.colegio_id, tabla.fecha),
+    verDeMiColegio("asistencias_ver_de_mi_colegio", tabla.colegio_id),
+  ],
+).enableRLS();
