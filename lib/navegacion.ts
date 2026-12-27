@@ -15,7 +15,7 @@ export type ItemMenu = {
   titulo: string;
   ruta: string;
   icono: LucideIcon;
-  permiso?: Permiso; // sin permiso = lo ven todos
+  permiso?: Permiso | Permiso[]; // sin permiso = lo ven todos; con varios, basta tener uno
 };
 
 // El orden de esta lista es el orden del menu.
@@ -24,7 +24,7 @@ export const MENU: ItemMenu[] = [
   { titulo: "Resumen", ruta: "/panel", icono: LayoutDashboard },
   { titulo: "Matrículas", ruta: "/matriculas", icono: UserPlus, permiso: "matriculas.ver" },
   { titulo: "Pagos", ruta: "/pagos", icono: Wallet, permiso: "pagos.ver" },
-  { titulo: "Notas", ruta: "/notas", icono: NotebookPen, permiso: "notas.registrar" },
+  { titulo: "Notas", ruta: "/notas", icono: NotebookPen, permiso: ["notas.registrar", "notas.gestionar"] },
   { titulo: "Asistencia", ruta: "/asistencia", icono: CalendarCheck, permiso: "asistencia.registrar" },
   { titulo: "Reportes", ruta: "/reportes", icono: ChartColumn, permiso: "reportes.ver" },
   { titulo: "Estructura", ruta: "/estructura", icono: School, permiso: "estructura.configurar" },
@@ -32,7 +32,11 @@ export const MENU: ItemMenu[] = [
 ];
 
 export function filtrarMenu(permisos: Set<string>) {
-  return MENU.filter((item) => !item.permiso || permisos.has(item.permiso)).map((item) => item.ruta);
+  return MENU.filter((item) => {
+    if (!item.permiso) return true;
+    const requeridos = Array.isArray(item.permiso) ? item.permiso : [item.permiso];
+    return requeridos.some((permiso) => permisos.has(permiso));
+  }).map((item) => item.ruta);
 }
 
 export function estaActiva(rutaActual: string, ruta: string) {
