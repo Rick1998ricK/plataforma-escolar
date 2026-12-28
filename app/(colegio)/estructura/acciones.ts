@@ -4,7 +4,13 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { sesionConPermiso } from "@/lib/auth/sesion";
 import { errorPostgres } from "@/lib/db/errores";
-import { cambiarEstadoPeriodo, crearPeriodo } from "@/lib/services/estructura";
+import {
+  cambiarEstadoPeriodo,
+  crearPeriodo,
+  editarPeriodo,
+  eliminarPeriodo,
+  ErrorEstructura,
+} from "@/lib/services/estructura";
 import { esquemaPeriodo, type EstadoFormulario } from "@/lib/validaciones/estructura";
 
 const SIN_PERMISO: EstadoFormulario = {
@@ -73,5 +79,61 @@ export async function accionCambiarEstadoPeriodo(_previo: EstadoFormulario, dato
   }
 
   revalidatePath("/estructura");
+  return { ok: true, mensaje: null, errores: {}, valores: {} };
+}
+
+
+// ===== Editar y eliminar periodos =====
+
+export async function accionEditarPeriodo(_previo: EstadoFormulario, datos: FormData): Promise<EstadoFormulario> {
+  // 1. ¿Quien es y puede hacerlo?
+  const sesion = await sesionConPermiso("estructura.configurar");
+  if (!sesion) return SIN_PERMISO;
+
+  // 2. ¿Los datos tienen sentido? (las mismas reglas que al crear)
+  const periodoId = z.uuid().safeParse(datos.get("periodo_id"));
+  const valores = {
+    nombre: String(datos.get("nombre") ?? ""),
+    fecha_inicio: String(datos.get("fecha_inicio") ?? ""),
+    fecha_fin: String(datos.get("fecha_fin") ?? ""),
+  };
+  const resultado = esquemaPeriodo.safeParse(valores);
+  if (!periodoId.success) return { ok: false, mensaje: "Datos inválidos.", errores: {}, valores };
+  if (!resultado.success) {
+    return { ok: false, mensaje: null, errores: z.flattenError(resultado.error).fieldErrors, valores };
+  }
+
+  // 3. Guardar
+  try {
+    await editarPeriodo(sesion.colegio_id, periodoId.data, resultado.data);
+  } catch (error) {
+    if (error instanceof ErrorEstructura) return { ok: false, mensaje: error.message, errores: {}, valores };
+    const { codigo, regla } = errorPostgres(error);
+    if (codigo === "23505" && regla === "periodos_colegio_nombre_unico") {
+      return { ok: false, mensaje: null, errores: { nombre: ["Ya existe un periodo con ese nombre"] }, valores };
+    }
+    throw error;
+  }
+
+  // 4. Redibujar (tambien el panel, que muestra el nombre del periodo activo)
+  revalidatePath("/", "layout");
+  return { ok: true, mensaje: `Periodo ${resultado.data.nombre} actualizado`, errores: {}, valores: {} };
+}
+
+export async function accionEliminarPeriodo(_previo: EstadoFormulario, datos: FormData): Promise<EstadoFormulario> {
+  const sesion = await sesionConPermiso("estructura.configurar");
+  if (!sesion) return SIN_PERMISO;
+
+  const periodoId = z.uuid().safeParse(datos.get("periodo_id"));
+  if (!periodoId.success) return { ok: false, mensaje: "Datos inválidos.", errores: {}, valores: {} };
+
+  try {
+    await eliminarPeriodo(sesion.colegio_id, periodoId.data);
+  } catch (error) {
+    if (error instanceof ErrorEstructura) return { ok: false, mensaje: error.message, errores: {}, valores: {} };
+    throw error;
+  }
+
+  revalidatePath("/", "layout");
   return { ok: true, mensaje: null, errores: {}, valores: {} };
 }

@@ -4,6 +4,7 @@ import { exigirPermiso } from "@/lib/auth/sesion";
 import { listarPeriodos } from "@/lib/services/estructura";
 import { cn, formatearFecha } from "@/lib/utils";
 import { AccionesPeriodo } from "./acciones-periodo";
+import { EditarPeriodo } from "./editar-periodo";
 import { FormularioPeriodo } from "./formulario-periodo";
 
 const ETIQUETA_ESTADO = {
@@ -60,6 +61,8 @@ export default async function PaginaEstructura() {
                     {etiqueta.texto}
                   </span>
                 </div>
+
+                <EditarPeriodo periodo={periodo} />
 
                 <div className="mt-auto flex flex-wrap items-start justify-between gap-3">
                   <AccionesPeriodo periodoId={periodo.id} nombre={periodo.nombre} estado={periodo.estado} />

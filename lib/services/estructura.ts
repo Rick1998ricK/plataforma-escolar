@@ -1,6 +1,16 @@
-import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, max, min } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { etapas, grados, periodos_academicos, secciones } from "@/lib/db/schema";
+import {
+  asistencias,
+  conceptos_pago,
+  etapas,
+  grados,
+  matriculas,
+  periodos_academicos,
+  periodos_evaluacion,
+  secciones,
+} from "@/lib/db/schema";
+import { formatearFecha } from "@/lib/utils";
 import type { DatosPeriodo, Nivel } from "@/lib/validaciones/estructura";
 
 // Toda funcion recibe colegio_id y filtra por el: Drizzle usa la llave maestra
@@ -152,4 +162,96 @@ export async function periodoDe(colegio_id: string, nivel: Nivel, id: string) {
 export async function eliminarElemento(colegio_id: string, nivel: Exclude<Nivel, "periodo">, id: string) {
   const tabla = { etapa: etapas, grado: grados, seccion: secciones }[nivel];
   await db.delete(tabla).where(and(eq(tabla.id, id), eq(tabla.colegio_id, colegio_id)));
+}
+
+
+// ===== Editar y eliminar periodos =====
+
+export class ErrorEstructura extends Error {}
+
+// Cambia nombre y fechas. Lo ya registrado (bimestres y asistencia) debe seguir
+// quedando dentro de las fechas nuevas.
+export async function editarPeriodo(colegio_id: string, periodo_id: string, datos: DatosPeriodo) {
+  await db.transaction(async (tx) => {
+    const [periodo] = await tx
+      .select({ estado: periodos_academicos.estado })
+      .from(periodos_academicos)
+      .where(and(eq(periodos_academicos.id, periodo_id), eq(periodos_academicos.colegio_id, colegio_id)))
+      .for("update");
+    if (!periodo) throw new ErrorEstructura("El periodo no existe.");
+    if (periodo.estado === "cerrado") throw new ErrorEstructura("Un periodo cerrado no se puede editar.");
+
+    const [[bimestres], [asistencia]] = await Promise.all([
+      tx
+        .select({ desde: min(periodos_evaluacion.fecha_inicio), hasta: max(periodos_evaluacion.fecha_fin) })
+        .from(periodos_evaluacion)
+        .innerJoin(etapas, eq(etapas.id, periodos_evaluacion.etapa_id))
+        .where(and(eq(etapas.periodo_id, periodo_id), eq(periodos_evaluacion.colegio_id, colegio_id))),
+      tx
+        .select({ desde: min(asistencias.fecha), hasta: max(asistencias.fecha) })
+        .from(asistencias)
+        .innerJoin(matriculas, eq(matriculas.id, asistencias.matricula_id))
+        .where(and(eq(matriculas.periodo_id, periodo_id), eq(asistencias.colegio_id, colegio_id))),
+    ]);
+
+    const fechas = [bimestres, asistencia].filter((rango) => rango?.desde);
+    const primera = fechas.map((rango) => rango!.desde!).sort()[0];
+    const ultima = fechas.map((rango) => rango!.hasta!).sort().at(-1);
+    if (primera && datos.fecha_inicio > primera) {
+      throw new ErrorEstructura(
+        `Ya hay bimestres o asistencia desde el ${formatearFecha(primera)}: la fecha de inicio no puede ser posterior.`,
+      );
+    }
+    if (ultima && datos.fecha_fin < ultima) {
+      throw new ErrorEstructura(
+        `Ya hay bimestres o asistencia hasta el ${formatearFecha(ultima)}: la fecha de fin no puede ser anterior.`,
+      );
+    }
+
+    await tx
+      .update(periodos_academicos)
+      .set(datos)
+      .where(and(eq(periodos_academicos.id, periodo_id), eq(periodos_academicos.colegio_id, colegio_id)));
+  });
+}
+
+// Solo se elimina un periodo vacio: sin etapas, matriculas ni conceptos de pago
+export async function eliminarPeriodo(colegio_id: string, periodo_id: string) {
+  await db.transaction(async (tx) => {
+    const [periodo] = await tx
+      .select({ nombre: periodos_academicos.nombre })
+      .from(periodos_academicos)
+      .where(and(eq(periodos_academicos.id, periodo_id), eq(periodos_academicos.colegio_id, colegio_id)))
+      .for("update");
+    if (!periodo) throw new ErrorEstructura("El periodo no existe.");
+
+    const contar = async (tabla: typeof etapas | typeof matriculas | typeof conceptos_pago) => {
+      const [fila] = await tx
+        .select({ total: count() })
+        .from(tabla)
+        .where(and(eq(tabla.periodo_id, periodo_id), eq(tabla.colegio_id, colegio_id)));
+      return fila?.total ?? 0;
+    };
+    const [totalEtapas, totalMatriculas, totalConceptos] = [
+      await contar(etapas),
+      await contar(matriculas),
+      await contar(conceptos_pago),
+    ];
+
+    const pendientes = [
+      totalMatriculas && `${totalMatriculas} ${totalMatriculas === 1 ? "matrícula" : "matrículas"}`,
+      totalConceptos && `${totalConceptos} ${totalConceptos === 1 ? "concepto de pago" : "conceptos de pago"}`,
+      totalEtapas && `${totalEtapas} ${totalEtapas === 1 ? "etapa" : "etapas"}`,
+    ].filter(Boolean);
+    if (pendientes.length > 0) {
+      throw new ErrorEstructura(
+        `No se puede eliminar ${periodo.nombre}: tiene ${pendientes.join(", ")}. ` +
+          (totalMatriculas ? "Un periodo con matrículas se conserva como historial." : "Elimínalos primero."),
+      );
+    }
+
+    await tx
+      .delete(periodos_academicos)
+      .where(and(eq(periodos_academicos.id, periodo_id), eq(periodos_academicos.colegio_id, colegio_id)));
+  });
 }
