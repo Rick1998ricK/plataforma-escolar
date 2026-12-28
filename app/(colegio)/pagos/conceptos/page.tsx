@@ -1,17 +1,10 @@
 import { ArrowLeft, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { exigirPermiso } from "@/lib/auth/sesion";
-import { formatearSoles } from "@/lib/dinero";
 import { contarMatriculados, obtenerPeriodoActivo } from "@/lib/services/matriculas";
 import { listarConceptos, listarEtapasDelPeriodo } from "@/lib/services/pagos";
-import { formatearFecha } from "@/lib/utils";
-import { TIPOS_CONCEPTO } from "@/lib/validaciones/pagos";
-import {
-  BotonEliminarConcepto,
-  BotonGenerarCuotas,
-  FormularioConcepto,
-  FormularioPensiones,
-} from "./formularios-conceptos";
+import { BotonGenerarCuotas, FormularioConcepto, FormularioPensiones } from "./formularios-conceptos";
+import { ListaConceptos } from "./lista-conceptos";
 
 export default async function PaginaConceptos() {
   const sesion = await exigirPermiso("pagos.configurar");
@@ -38,7 +31,6 @@ export default async function PaginaConceptos() {
     { valor: "todas", texto: "Todas las etapas" },
     ...etapas.map((etapa) => ({ valor: etapa.id, texto: etapa.nombre })),
   ];
-  const textoTipo = (tipo: string) => TIPOS_CONCEPTO.find((opcion) => opcion.valor === tipo)?.texto ?? tipo;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -74,22 +66,7 @@ export default async function PaginaConceptos() {
         {conceptos.length === 0 ? (
           <p className="px-5 py-6 text-sm text-muted-foreground">Todavía no hay conceptos. Empieza con las pensiones.</p>
         ) : (
-          <ul className="divide-y divide-border">
-            {conceptos.map((concepto) => (
-              <li key={concepto.id} className="flex items-center gap-3 px-5 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium">{concepto.nombre}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {textoTipo(concepto.tipo)} · {concepto.etapa ?? "Todas las etapas"} · vence{" "}
-                    {formatearFecha(concepto.fecha_vencimiento)}
-                    {concepto.cuotas > 0 && ` · ${concepto.cuotas} cuotas`}
-                  </p>
-                </div>
-                <p className="shrink-0 font-semibold tabular-nums">{formatearSoles(concepto.monto_centimos)}</p>
-                {concepto.cuotas === 0 && <BotonEliminarConcepto conceptoId={concepto.id} nombre={concepto.nombre} />}
-              </li>
-            ))}
-          </ul>
+          <ListaConceptos conceptos={conceptos} etapas={etapas} />
         )}
       </section>
 

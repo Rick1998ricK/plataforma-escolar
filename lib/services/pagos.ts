@@ -38,6 +38,7 @@ export async function listarConceptos(colegio_id: string, periodo_id: string) {
       monto_centimos: conceptos_pago.monto_centimos,
       fecha_vencimiento: conceptos_pago.fecha_vencimiento,
       etapa: etapas.nombre,
+      etapa_id: conceptos_pago.etapa_id,
       cuotas: sql<number>`coalesce(${generadas.total}, 0)`.mapWith(Number),
     })
     .from(conceptos_pago)
