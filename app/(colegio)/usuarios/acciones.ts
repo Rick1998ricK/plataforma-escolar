@@ -3,7 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { sesionConPermiso } from "@/lib/auth/sesion";
-import { cambiarEstadoUsuario, crearUsuario, ErrorUsuarios, guardarRolesUsuario } from "@/lib/services/usuarios";
+import {
+  cambiarEstadoUsuario,
+  crearUsuario,
+  eliminarUsuario,
+  ErrorUsuarios,
+  guardarRolesUsuario,
+} from "@/lib/services/usuarios";
 import type { EstadoFormulario } from "@/lib/validaciones/estructura";
 import { esquemaRolesUsuario, esquemaUsuario } from "@/lib/validaciones/usuarios";
 
@@ -56,7 +62,7 @@ export async function accionGuardarRolesUsuario(_previo: EstadoFormulario, datos
   if (!resultado.success) return { ok: false, mensaje: null, errores: z.flattenError(resultado.error).fieldErrors, valores: {} };
 
   return intentar({}, async () => {
-    await guardarRolesUsuario(sesion.colegio_id, resultado.data.usuario_id, resultado.data.roles);
+    await guardarRolesUsuario(sesion.colegio_id, resultado.data.usuario_id, resultado.data.roles, sesion.usuario_id);
     return "Roles actualizados";
   });
 }
@@ -74,5 +80,18 @@ export async function accionCambiarEstadoUsuario(_previo: EstadoFormulario, dato
   return intentar({}, async () => {
     await cambiarEstadoUsuario(sesion.colegio_id, resultado.data.usuario_id, activo, sesion.usuario_id);
     return activo ? "Usuario activado" : "Usuario desactivado";
+  });
+}
+
+export async function accionEliminarUsuario(_previo: EstadoFormulario, datos: FormData): Promise<EstadoFormulario> {
+  const sesion = await sesionConPermiso("usuarios.gestionar");
+  if (!sesion) return SIN_PERMISO;
+
+  const resultado = z.uuid().safeParse(datos.get("usuario_id"));
+  if (!resultado.success) return { ok: false, mensaje: "Datos inválidos.", errores: {}, valores: {} };
+
+  return intentar({}, async () => {
+    await eliminarUsuario(sesion.colegio_id, resultado.data, sesion.usuario_id);
+    return "Usuario eliminado";
   });
 }

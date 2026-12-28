@@ -1,6 +1,7 @@
 import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import { authUsers } from "drizzle-orm/supabase";
 import { db } from "@/lib/db";
+import { errorPostgres } from "@/lib/db/errores";
 import { rol_permisos, roles, usuario_roles, usuarios } from "@/lib/db/schema";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import type { Permiso } from "@/lib/auth/permisos";
@@ -29,6 +30,27 @@ async function exigirUnAdministrador(tx: Transaccion, colegio_id: string) {
     );
   if ((fila?.total ?? 0) === 0) {
     throw new ErrorUsuarios("No se puede: el colegio se quedaría sin nadie que pueda gestionar usuarios.");
+  }
+}
+
+// Candado personal: quien hace el cambio no puede quitarse a si mismo el poder
+// de gestionar usuarios (aunque haya otro administrador). Asi nadie se encierra por error.
+async function exigirQueSigasAdministrando(tx: Transaccion, colegio_id: string, yo: string) {
+  const [fila] = await tx
+    .select({ total: count() })
+    .from(usuario_roles)
+    .innerJoin(rol_permisos, eq(rol_permisos.rol_id, usuario_roles.rol_id))
+    .where(
+      and(
+        eq(usuario_roles.usuario_id, yo),
+        eq(usuario_roles.colegio_id, colegio_id),
+        eq(rol_permisos.permiso, "usuarios.gestionar"),
+      ),
+    );
+  if ((fila?.total ?? 0) === 0) {
+    throw new ErrorUsuarios(
+      "No puedes quitarte a ti mismo el permiso de gestionar usuarios. Si de verdad hace falta, pídeselo a otro administrador.",
+    );
   }
 }
 
@@ -69,7 +91,7 @@ export async function crearRol(colegio_id: string, datos: { nombre: string; desc
   await db.insert(roles).values({ colegio_id, nombre: datos.nombre, descripcion: datos.descripcion || null });
 }
 
-export async function guardarPermisosRol(colegio_id: string, rol_id: string, permisos: Permiso[]) {
+export async function guardarPermisosRol(colegio_id: string, rol_id: string, permisos: Permiso[], yo: string) {
   await db.transaction(async (tx) => {
     await revisarRoles(tx, colegio_id, [rol_id]);
 
@@ -79,6 +101,7 @@ export async function guardarPermisosRol(colegio_id: string, rol_id: string, per
       await tx.insert(rol_permisos).values(permisos.map((permiso) => ({ rol_id, permiso, colegio_id })));
     }
 
+    await exigirQueSigasAdministrando(tx, colegio_id, yo);
     await exigirUnAdministrador(tx, colegio_id);
   });
 }
@@ -177,7 +200,7 @@ export async function crearUsuario(colegio_id: string, datos: DatosUsuario) {
   return { cuentaNueva };
 }
 
-export async function guardarRolesUsuario(colegio_id: string, usuario_id: string, ids: string[]) {
+export async function guardarRolesUsuario(colegio_id: string, usuario_id: string, ids: string[], yo: string) {
   await db.transaction(async (tx) => {
     const [usuario] = await tx
       .select({ id: usuarios.id })
@@ -189,6 +212,7 @@ export async function guardarRolesUsuario(colegio_id: string, usuario_id: string
     await tx.delete(usuario_roles).where(eq(usuario_roles.usuario_id, usuario_id));
     await tx.insert(usuario_roles).values(ids.map((rol_id) => ({ usuario_id, rol_id, colegio_id })));
 
+    if (usuario_id === yo) await exigirQueSigasAdministrando(tx, colegio_id, yo);
     await exigirUnAdministrador(tx, colegio_id);
   });
 }
@@ -207,6 +231,41 @@ export async function cambiarEstadoUsuario(colegio_id: string, usuario_id: strin
     await exigirUnAdministrador(tx, colegio_id);
   });
 }
+
+// Elimina a un usuario que NUNCA registro nada (por ejemplo, creado por error).
+// Si ya registro matriculas, cobros, notas o asistencia, la base de datos no lo deja
+// (su nombre debe seguir en ese historial): en ese caso se desactiva.
+export async function eliminarUsuario(colegio_id: string, usuario_id: string, yo: string) {
+  if (usuario_id === yo) throw new ErrorUsuarios("No puedes eliminar tu propia cuenta.");
+
+  let auth_id: string | undefined;
+  try {
+    await db.transaction(async (tx) => {
+      const [borrado] = await tx
+        .delete(usuarios)
+        .where(and(eq(usuarios.id, usuario_id), eq(usuarios.colegio_id, colegio_id)))
+        .returning({ auth_id: usuarios.auth_id });
+      if (!borrado) throw new ErrorUsuarios("No encontramos ese usuario.");
+      await exigirUnAdministrador(tx, colegio_id);
+      auth_id = borrado.auth_id;
+    });
+  } catch (error) {
+    // 23503 = otra tabla todavia apunta a este usuario (su historial)
+    if (errorPostgres(error).codigo === "23503") {
+      throw new ErrorUsuarios(
+        "No se puede eliminar: ya registró matrículas, cobros, notas o asistencia. Desactívalo: no podrá entrar y su historial se conserva.",
+      );
+    }
+    throw error;
+  }
+
+  // La cuenta de acceso se borra solo si no trabaja en otro colegio de la plataforma
+  const [otraFicha] = await db.select({ total: count() }).from(usuarios).where(eq(usuarios.auth_id, auth_id!));
+  if ((otraFicha?.total ?? 0) > 0) return { cuentaBorrada: false };
+  const { error } = await crearClienteAdmin().auth.admin.deleteUser(auth_id!);
+  return { cuentaBorrada: !error };
+}
+
 // Tras cambiar la contrasena: se quita el aviso en TODOS sus colegios,
 // porque la cuenta (y la contrasena) es una sola
 export async function marcarContrasenaCambiada(usuario_id: string) {

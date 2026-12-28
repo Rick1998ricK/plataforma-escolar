@@ -248,7 +248,7 @@ async function insertarAreas(tx: Transaccion, colegio_id: string, etapa_id: stri
   const creadas = await tx
     .insert(areas)
     .values(nombres.map((nombre, indice) => ({ colegio_id, etapa_id, nombre, orden: (total?.total ?? 0) + indice + 1 })))
-    .onConflictDoNothing({ target: [areas.etapa_id, areas.nombre] })
+    .onConflictDoNothing()
     .returning({ id: areas.id });
   return creadas.length;
 }

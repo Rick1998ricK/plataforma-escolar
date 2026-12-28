@@ -7,7 +7,12 @@ import { Button } from "@/components/ui/button";
 import type { UsuarioConRoles } from "@/lib/services/usuarios";
 import { cn } from "@/lib/utils";
 import { ESTADO_FORMULARIO_INICIAL, type EstadoFormulario } from "@/lib/validaciones/estructura";
-import { accionCambiarEstadoUsuario, accionCrearUsuario, accionGuardarRolesUsuario } from "./acciones";
+import {
+  accionCambiarEstadoUsuario,
+  accionCrearUsuario,
+  accionEliminarUsuario,
+  accionGuardarRolesUsuario,
+} from "./acciones";
 
 type Opcion = { valor: string; texto: string; ayuda?: string };
 
@@ -46,11 +51,17 @@ export function FilaUsuario({ usuario, roles, esYo }: { usuario: UsuarioConRoles
   const [editando, setEditando] = useState(false);
   const [estadoRoles, guardarRoles, guardando] = useActionState(accionGuardarRolesUsuario, ESTADO_FORMULARIO_INICIAL);
   const [estadoActivo, cambiarActivo, cambiando] = useActionState(accionCambiarEstadoUsuario, ESTADO_FORMULARIO_INICIAL);
+  const [estadoEliminar, eliminar, eliminando] = useActionState(accionEliminarUsuario, ESTADO_FORMULARIO_INICIAL);
 
   function confirmar(evento: React.FormEvent<HTMLFormElement>) {
     const pregunta = usuario.activo
       ? `¿Desactivar a ${usuario.nombres}? No podrá entrar hasta que lo vuelvas a activar.`
       : `¿Activar a ${usuario.nombres}?`;
+    if (!window.confirm(pregunta)) evento.preventDefault();
+  }
+
+  function confirmarEliminar(evento: React.FormEvent<HTMLFormElement>) {
+    const pregunta = `¿Eliminar a ${usuario.nombres} ${usuario.apellidos}? Solo se puede si nunca registró nada en el sistema.`;
     if (!window.confirm(pregunta)) evento.preventDefault();
   }
 
@@ -89,10 +100,24 @@ export function FilaUsuario({ usuario, roles, esYo }: { usuario: UsuarioConRoles
               </Button>
             </form>
           )}
+          {!esYo && (
+            <form action={eliminar} onSubmit={confirmarEliminar}>
+              <input type="hidden" name="usuario_id" value={usuario.id} />
+              <Button
+                type="submit"
+                variant="outline"
+                disabled={eliminando}
+                className="h-11 text-peligro hover:bg-peligro/10 hover:text-peligro"
+              >
+                {eliminando ? "Eliminando…" : "Eliminar"}
+              </Button>
+            </form>
+          )}
         </div>
       </div>
 
       <Mensaje estado={estadoActivo} />
+      <Mensaje estado={estadoEliminar} />
 
       {editando && (
         <form action={guardarRoles} className="space-y-3 rounded-lg border border-border bg-background p-4">

@@ -50,7 +50,7 @@ export async function accionGuardarPermisos(_previo: EstadoFormulario, datos: Fo
   if (!resultado.success) return { ok: false, mensaje: "Datos inválidos.", errores: {}, valores: {} };
 
   return intentar({}, async () => {
-    await guardarPermisosRol(sesion.colegio_id, resultado.data.rol_id, resultado.data.permisos);
+    await guardarPermisosRol(sesion.colegio_id, resultado.data.rol_id, resultado.data.permisos, sesion.usuario_id);
     return "Permisos guardados";
   });
 }
