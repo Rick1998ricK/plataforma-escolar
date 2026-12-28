@@ -1,4 +1,3 @@
-import { ChevronDown } from "lucide-react";
 import { formatearSoles } from "@/lib/dinero";
 import type { listarConceptos, listarEtapasDelPeriodo } from "@/lib/services/pagos";
 import { formatearFecha } from "@/lib/utils";
@@ -8,7 +7,7 @@ import { BotonEliminarConcepto } from "./formularios-conceptos";
 type Concepto = Awaited<ReturnType<typeof listarConceptos>>[number];
 type Etapa = Awaited<ReturnType<typeof listarEtapasDelPeriodo>>[number];
 
-// Orden dentro de cada grupo: primero matricula, luego pensiones, luego otros;
+// Orden dentro de cada tarjeta: primero matricula, luego pensiones, luego otros;
 // y en cada tipo, por fecha de vencimiento
 const posicionTipo = (tipo: string) => TIPOS_CONCEPTO.findIndex((opcion) => opcion.valor === tipo);
 function ordenar(lista: Concepto[]) {
@@ -21,58 +20,62 @@ function ordenar(lista: Concepto[]) {
 }
 const sumar = (lista: Concepto[]) => lista.reduce((total, concepto) => total + concepto.monto_centimos, 0);
 
-// Los conceptos agrupados: "Todas las etapas" primero y luego cada etapa en su orden
+// Una tarjeta por etapa: "Todas las etapas" primero y luego cada etapa en su orden
 export function ListaConceptos({ conceptos, etapas }: { conceptos: Concepto[]; etapas: Etapa[] }) {
   const comunes = ordenar(conceptos.filter((concepto) => concepto.etapa_id === null));
 
-  const grupos = [
+  const tarjetas = [
     {
       clave: "todas",
       titulo: "Todas las etapas",
-      detalle: "Se cobran a todos los alumnos, de cualquier etapa",
       lista: comunes,
+      monto: comunes.length > 0 ? formatearSoles(sumar(comunes)) : null,
+      ayuda: "se suma a cada etapa",
     },
     ...etapas.map((etapa) => {
       const propios = ordenar(conceptos.filter((concepto) => concepto.etapa_id === etapa.id));
-      // Lo que paga en el año un alumno de esta etapa: sus conceptos + los de todas
-      const total = sumar(propios) + sumar(comunes);
       return {
         clave: etapa.id,
         titulo: etapa.nombre,
-        detalle:
-          propios.length > 0
-            ? `${formatearSoles(total)} por alumno en el año (incluye los de todas las etapas)`
-            : "Sin conceptos propios todavía: crea su matrícula y pensiones",
         lista: propios,
+        // Lo que paga en el año un alumno de esta etapa: sus conceptos + los de todas
+        monto: propios.length > 0 ? formatearSoles(sumar(propios) + sumar(comunes)) : null,
+        ayuda: "por alumno al año",
       };
     }),
   ];
 
   return (
-    <div className="divide-y divide-border">
-      {grupos.map((grupo) => (
-        <details key={grupo.clave} open={grupo.lista.length > 0} className="group">
-          <summary className="flex cursor-pointer list-none items-center gap-3 bg-muted/40 px-5 py-3 hover:bg-muted [&::-webkit-details-marker]:hidden">
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold">
-                {grupo.titulo}{" "}
-                <span className="font-normal text-muted-foreground">
-                  ({grupo.lista.length} {grupo.lista.length === 1 ? "concepto" : "conceptos"})
-                </span>
+    <div className="grid items-start gap-4 lg:grid-cols-2">
+      {tarjetas.map((tarjeta) => (
+        <article key={tarjeta.clave} className="overflow-hidden rounded-xl border border-border bg-card">
+          <header className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+            <div className="min-w-0">
+              <h3 className="font-semibold">{tarjeta.titulo}</h3>
+              <p className="text-xs text-muted-foreground">
+                {tarjeta.lista.length} {tarjeta.lista.length === 1 ? "concepto" : "conceptos"}
               </p>
-              <p className="text-xs text-muted-foreground">{grupo.detalle}</p>
             </div>
-            <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
-          </summary>
+            {tarjeta.monto && (
+              <div className="shrink-0 text-right">
+                <p className="font-semibold tabular-nums">{tarjeta.monto}</p>
+                <p className="text-xs text-muted-foreground">{tarjeta.ayuda}</p>
+              </div>
+            )}
+          </header>
 
-          {grupo.lista.length === 0 ? (
-            <p className="px-5 py-3 text-sm text-muted-foreground">Ningún concepto propio de esta etapa.</p>
+          {tarjeta.lista.length === 0 ? (
+            <p className="px-5 py-4 text-sm text-muted-foreground">
+              {tarjeta.clave === "todas"
+                ? "Ninguno. Aquí van los conceptos que pagan todos, como la agenda o la APAFA."
+                : "Sin conceptos todavía: crea su matrícula y pensiones."}
+            </p>
           ) : (
             <ul className="divide-y divide-border">
-              {grupo.lista.map((concepto) => (
+              {tarjeta.lista.map((concepto) => (
                 <li key={concepto.id} className="flex items-center gap-3 px-5 py-2.5">
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium">{concepto.nombre}</p>
+                    <p className="truncate font-medium">{concepto.nombre}</p>
                     <p className="text-xs text-muted-foreground">
                       {TIPOS_CONCEPTO.find((opcion) => opcion.valor === concepto.tipo)?.texto ?? concepto.tipo} · vence{" "}
                       {formatearFecha(concepto.fecha_vencimiento)}
@@ -90,7 +93,7 @@ export function ListaConceptos({ conceptos, etapas }: { conceptos: Concepto[]; e
               ))}
             </ul>
           )}
-        </details>
+        </article>
       ))}
     </div>
   );
