@@ -94,3 +94,30 @@ export const esquemaRetiro = z.object({
   fecha_retiro: z.iso.date("Elige la fecha").refine((fecha) => fecha <= hoy(), "La fecha no puede ser futura"),
   motivo_retiro: z.string().trim().min(3, "Escribe el motivo").max(200, "Máximo 200 caracteres"),
 });
+
+
+// ===== Editar datos, reincorporar y eliminar =====
+
+// Los datos del alumno: las mismas reglas que al matricularlo, mas su codigo SIAGIE
+export const esquemaEditarAlumno = esquemaDocumento.and(esquemaAlumnoNuevo).and(
+  z.object({
+    matricula_id: z.uuid(),
+    codigo_estudiante: z
+      .string()
+      .trim()
+      .regex(/^$|^[0-9]{6,20}$/, "Solo números (el código SIAGIE)"),
+  }),
+);
+
+// Los datos de un apoderado, y su parentesco con ESTE alumno
+export const esquemaEditarApoderado = esquemaApoderado.and(
+  z.object({ matricula_id: z.uuid(), apoderado_id: z.uuid() }),
+);
+
+export const esquemaReincorporar = z.object({
+  matricula_id: z.uuid(),
+  seccion_id: z.uuid("Elige la sección"),
+});
+
+export type DatosEditarAlumno = z.infer<typeof esquemaEditarAlumno>;
+export type DatosEditarApoderado = z.infer<typeof esquemaEditarApoderado>;

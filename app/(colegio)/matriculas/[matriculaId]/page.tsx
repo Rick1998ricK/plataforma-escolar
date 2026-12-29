@@ -8,8 +8,9 @@ import { obtenerEstadoCuenta } from "@/lib/services/pagos";
 import { calcularEdad, cn, formatearFecha, hoyLima } from "@/lib/utils";
 import { TIPOS_DOCUMENTO } from "@/lib/validaciones/matriculas";
 import { ESTADOS_MATRICULA } from "../estados";
+import { EditarAlumno, EditarApoderado } from "./editar-datos";
 import { EstadoCuentaAlumno } from "./estado-cuenta";
-import { GestionMatricula } from "./gestion-matricula";
+import { EliminarMatricula, GestionMatricula, Reincorporar } from "./gestion-matricula";
 import { NotasAlumno } from "./notas-alumno";
 import { AsistenciaAlumno } from "./asistencia-alumno";
 
@@ -25,8 +26,12 @@ export default async function PaginaFicha({ params }: { params: Promise<{ matric
   const { alumno } = ficha;
   const nombre = [alumno.nombres, alumno.apellido_paterno, alumno.apellido_materno].filter(Boolean).join(" ");
   const vigente = ficha.estado === "activa" || ficha.estado === "pendiente";
-  const modificable = vigente && ficha.estado_periodo === "activo" && (await tienePermiso("matriculas.gestionar"));
-  const secciones = modificable ? await listarSeccionesConVacantes(sesion.colegio_id, ficha.periodo_id) : [];
+  const puedeGestionar = await tienePermiso("matriculas.gestionar");
+  const periodoActivo = ficha.estado_periodo === "activo";
+  const modificable = vigente && periodoActivo && puedeGestionar;
+  const reincorporable = !vigente && periodoActivo && puedeGestionar;
+  const secciones =
+    modificable || reincorporable ? await listarSeccionesConVacantes(sesion.colegio_id, ficha.periodo_id) : [];
   const tipoDocumento = TIPOS_DOCUMENTO.find((tipo) => tipo.valor === alumno.tipo_documento)?.texto ?? "Documento";
   const estado = ESTADOS_MATRICULA[ficha.estado];
 
@@ -84,6 +89,7 @@ export default async function PaginaFicha({ params }: { params: Promise<{ matric
               ? `Autorización de datos registrada el ${new Intl.DateTimeFormat("es-PE", { dateStyle: "medium", timeZone: "America/Lima" }).format(alumno.consentimiento_datos_en)}`
               : "Sin autorización de datos registrada"}
           </p>
+          {puedeGestionar && <EditarAlumno matriculaId={ficha.id} alumno={alumno} />}
         </section>
 
         <section className="rounded-xl border border-border bg-card p-5">
@@ -94,13 +100,15 @@ export default async function PaginaFicha({ params }: { params: Promise<{ matric
             <ul className="divide-y divide-border">
               {ficha.apoderados.map((apoderado) => (
                 <li key={apoderado.id} className="py-3 first:pt-0 last:pb-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-medium">
-                      {apoderado.nombres} {apoderado.apellidos}
-                    </p>
-                    {apoderado.es_principal && (
-                      <span className="rounded-md bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary">Principal</span>
-                    )}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-medium">
+                        {apoderado.nombres} {apoderado.apellidos}
+                      </p>
+                      {apoderado.es_principal && (
+                        <span className="rounded-md bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary">Principal</span>
+                      )}
+                    </div>
                   </div>
                   <p className="text-sm text-muted-foreground">
                     {apoderado.parentesco} · Doc. {apoderado.numero_documento}
@@ -110,6 +118,33 @@ export default async function PaginaFicha({ params }: { params: Promise<{ matric
                       {[apoderado.telefono, apoderado.correo].filter(Boolean).join(" · ")}
                     </p>
                   )}
+                  {/* Hermanos: otros alumnos de este mismo apoderado */}
+                  {apoderado.otros.length > 0 && (
+                    <div className="mt-2 rounded-md bg-muted/60 px-3 py-2 text-sm">
+                      <p className="text-xs text-muted-foreground">También es apoderado(a) de:</p>
+                      <ul className="mt-1 space-y-0.5">
+                        {apoderado.otros.map((otro) => (
+                          <li key={otro.alumno_id}>
+                            {otro.matricula_id ? (
+                              <Link href={`/matriculas/${otro.matricula_id}`} className="font-medium text-primary hover:underline">
+                                {otro.nombres} {otro.apellido_paterno}
+                              </Link>
+                            ) : (
+                              <span className="font-medium">
+                                {otro.nombres} {otro.apellido_paterno}
+                              </span>
+                            )}
+                            <span className="text-muted-foreground">
+                              {otro.matricula_id
+                                ? ` · ${otro.grado} ${otro.seccion}${otro.estado === "activa" || otro.estado === "pendiente" ? "" : ` (${ESTADOS_MATRICULA[otro.estado!].texto.toLowerCase()})`}`
+                                : ` · sin matrícula en ${ficha.periodo}`}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {puedeGestionar && <EditarApoderado matriculaId={ficha.id} apoderado={apoderado} />}
                 </li>
               ))}
             </ul>
@@ -129,11 +164,18 @@ export default async function PaginaFicha({ params }: { params: Promise<{ matric
         <GestionMatricula
           matriculaId={ficha.id}
           seccionActualId={ficha.seccion_id}
+          etapaActualId={ficha.etapa_id}
           nombreAlumno={nombre}
           secciones={secciones}
           hoy={hoyLima()}
         />
       )}
+
+      {reincorporable && (
+        <Reincorporar matriculaId={ficha.id} etapaActualId={ficha.etapa_id} secciones={secciones} nombreAlumno={nombre} />
+      )}
+
+      {puedeGestionar && ficha.estado_periodo !== "cerrado" && <EliminarMatricula matriculaId={ficha.id} nombreAlumno={nombre} />}
 
       {ficha.historial.length > 0 && (
         <section className="rounded-xl border border-border bg-card p-5">

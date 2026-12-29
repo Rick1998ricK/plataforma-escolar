@@ -85,7 +85,8 @@ export function FormularioMatricula({ tipoDocumento, numeroDocumento, alumnoExis
         <div>
           <h2 className="font-semibold">Apoderado</h2>
           <p className="text-sm text-muted-foreground">
-            Déjalo vacío si el estudiante es mayor de edad y no tiene apoderado (frecuente en CEBA).
+            Obligatorio si el estudiante es menor de 18 años. Déjalo vacío solo si es mayor de edad y no tiene apoderado
+            (frecuente en CEBA).
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
