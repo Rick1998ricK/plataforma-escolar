@@ -336,7 +336,7 @@ export async function matricular(colegio_id: string, usuario_id: string, datos: 
     // 7. Sus cuotas, si el colegio ya configuro los conceptos de pago
     await generarCuotas(tx, colegio_id, periodo.id, matricula.id);
 
-    return { id: matricula.id, grado: seccion.grado, seccion: seccion.nombre };
+    return { id: matricula.id, alumno_id, grado: seccion.grado, seccion: seccion.nombre };
   });
 }
 
@@ -371,6 +371,7 @@ export async function obtenerFicha(colegio_id: string, matricula_id: string) {
         direccion: alumnos.direccion,
         codigo_estudiante: alumnos.codigo_estudiante,
         consentimiento_datos_en: alumnos.consentimiento_datos_en,
+        foto_en: alumnos.foto_en,
       },
     })
     .from(matriculas)
@@ -725,7 +726,7 @@ export async function eliminarMatricula(colegio_id: string, matricula_id: string
 
     // ¿Le quedan otras matriculas (de otros años)? Si no, se borran sus datos
     const [otras] = await tx.select({ total: count() }).from(matriculas).where(eq(matriculas.alumno_id, matricula.alumno_id));
-    if ((otras?.total ?? 0) > 0) return { alumnoBorrado: false };
+    if ((otras?.total ?? 0) > 0) return { alumnoBorrado: false, alumno_id: matricula.alumno_id };
 
     const susApoderados = await tx
       .select({ id: alumno_apoderados.apoderado_id })
@@ -744,7 +745,7 @@ export async function eliminarMatricula(colegio_id: string, matricula_id: string
         ),
       );
     }
-    return { alumnoBorrado: true };
+    return { alumnoBorrado: true, alumno_id: matricula.alumno_id };
   });
 }
 

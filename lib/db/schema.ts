@@ -39,6 +39,7 @@ export const usuarios = pgTable(
     apellidos: text("apellidos").notNull(),
     activo: boolean("activo").notNull().default(true),
     debe_cambiar_contrasena: boolean("debe_cambiar_contrasena").notNull().default(false),
+    foto_en: timestamp("foto_en", { withTimezone: true }),
     creado_en: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
   },
   (tabla) => [
@@ -240,6 +241,7 @@ export const alumnos = pgTable(
     direccion: text("direccion"),
     telefono: text("telefono"),
     consentimiento_datos_en: timestamp("consentimiento_datos_en", { withTimezone: true }),
+    foto_en: timestamp("foto_en", { withTimezone: true }),
     creado_en: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
   },
   (tabla) => [

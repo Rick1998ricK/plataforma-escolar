@@ -4,12 +4,13 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { sesionConPermiso } from "@/lib/auth/sesion";
 import { errorPostgres } from "@/lib/db/errores";
+import { ErrorFoto, guardarFotoAlumno, leerFoto } from "@/lib/services/fotos";
 import { ErrorMatricula, matricular } from "@/lib/services/matriculas";
 import type { EstadoFormulario } from "@/lib/validaciones/estructura";
 import { esquemaAlumnoNuevo, esquemaApoderado, esquemaMatricula } from "@/lib/validaciones/matriculas";
 
 export async function accionMatricular(_previo: EstadoFormulario, datos: FormData): Promise<EstadoFormulario> {
-  // Guardamos todo lo escrito para devolverlo si algo falla
+  // Guardamos todo lo escrito para devolverlo si algo falla (la foto no: es un archivo)
   const valores = Object.fromEntries(
     [...datos.entries()].filter(([clave, valor]) => typeof valor === "string" && !clave.startsWith("$")),
   ) as Record<string, string>;
@@ -34,6 +35,15 @@ export async function accionMatricular(_previo: EstadoFormulario, datos: FormDat
     return { ok: false, mensaje: "Revisa los campos marcados.", errores, valores };
   }
 
+  // La foto (opcional) se revisa ANTES de matricular: si no es una imagen, no se guarda nada
+  let foto: Awaited<ReturnType<typeof leerFoto>> = null;
+  try {
+    foto = await leerFoto(datos.get("foto"));
+  } catch (error) {
+    if (error instanceof ErrorFoto) return { ok: false, mensaje: error.message, errores: {}, valores };
+    throw error;
+  }
+
   // 3. Guardar (todo dentro de una transaccion)
   try {
     const resultado = await matricular(sesion.colegio_id, sesion.usuario_id, {
@@ -44,11 +54,21 @@ export async function accionMatricular(_previo: EstadoFormulario, datos: FormDat
       apoderado: apoderado?.success ? apoderado.data : null,
     });
 
+    // La foto va despues: si falla, la matricula ya quedo hecha y se puede subir desde la ficha
+    let avisoFoto = "";
+    if (foto) {
+      try {
+        await guardarFotoAlumno(sesion.colegio_id, resultado.alumno_id, foto);
+      } catch (error) {
+        avisoFoto = ` La foto no se pudo guardar${error instanceof ErrorFoto ? ` (${error.message})` : ""}: súbela desde su ficha.`;
+      }
+    }
+
     // 4. Redibujar las pantallas que muestran matriculas
     revalidatePath("/matriculas");
     return {
       ok: true,
-      mensaje: `Matriculado en ${resultado.grado} ${resultado.seccion}`,
+      mensaje: `Matriculado en ${resultado.grado} ${resultado.seccion}.${avisoFoto}`,
       errores: {},
       valores: {},
     };

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { sesionConPermiso } from "@/lib/auth/sesion";
 import { errorPostgres } from "@/lib/db/errores";
+import { borrarArchivoFoto, ErrorFoto, guardarFotoAlumno, leerFoto, quitarFotoAlumno } from "@/lib/services/fotos";
 import {
   cambiarSeccion,
   editarAlumno,
@@ -162,7 +163,9 @@ export async function accionEliminarMatricula(_previo: EstadoFormulario, datos: 
   if (!resultado.success) return { ok: false, mensaje: "Datos inválidos.", errores: {}, valores: {} };
 
   try {
-    const { alumnoBorrado } = await eliminarMatricula(sesion.colegio_id, resultado.data);
+    const { alumnoBorrado, alumno_id } = await eliminarMatricula(sesion.colegio_id, resultado.data);
+    // Si se borraron sus datos, tambien su foto
+    if (alumnoBorrado) await borrarArchivoFoto(sesion.colegio_id, "alumnos", alumno_id);
     // Solo la lista y el resumen: la ficha ya no existe (el navegador se va a la lista)
     revalidatePath("/matriculas");
     revalidatePath("/panel");
@@ -176,4 +179,31 @@ export async function accionEliminarMatricula(_previo: EstadoFormulario, datos: 
     if (error instanceof ErrorMatricula) return { ok: false, mensaje: error.message, errores: {}, valores: {} };
     throw error;
   }
+}
+
+
+// ===== Foto del alumno =====
+
+export async function accionFotoAlumno(_previo: EstadoFormulario, datos: FormData): Promise<EstadoFormulario> {
+  const sesion = await sesionConPermiso("matriculas.gestionar");
+  if (!sesion) return { ok: false, mensaje: SIN_PERMISO, errores: {}, valores: {} };
+
+  const alumnoId = z.uuid().safeParse(datos.get("alumno_id"));
+  if (!alumnoId.success) return { ok: false, mensaje: "Datos inválidos.", errores: {}, valores: {} };
+
+  try {
+    if (datos.get("operacion") === "quitar") {
+      await quitarFotoAlumno(sesion.colegio_id, alumnoId.data);
+    } else {
+      const foto = await leerFoto(datos.get("foto"));
+      if (!foto) return { ok: false, mensaje: "Elige una foto.", errores: {}, valores: {} };
+      await guardarFotoAlumno(sesion.colegio_id, alumnoId.data, foto);
+    }
+  } catch (error) {
+    if (error instanceof ErrorFoto) return { ok: false, mensaje: error.message, errores: {}, valores: {} };
+    throw error;
+  }
+
+  revalidatePath("/matriculas", "layout");
+  return { ok: true, mensaje: null, errores: {}, valores: {} };
 }

@@ -3,6 +3,7 @@
 import { CircleCheck } from "lucide-react";
 import Link from "next/link";
 import { useActionState } from "react";
+import { SelectorFoto } from "@/components/foto/elegir-foto";
 import { Campo } from "@/components/formularios/campo";
 import { Button } from "@/components/ui/button";
 import type { SeccionConVacantes } from "@/lib/services/matriculas";
@@ -63,6 +64,7 @@ export function FormularioMatricula({ tipoDocumento, numeroDocumento, alumnoExis
 
       <section className="space-y-4 rounded-xl border border-border bg-card p-5">
         <h2 className="font-semibold">Alumno</h2>
+        <SelectorFoto nombrePersona={alumnoExistente ?? "?"} />
         {alumnoExistente ? (
           <p className="text-sm">
             <span className="font-medium">{alumnoExistente}</span>
@@ -136,8 +138,9 @@ export function FormularioMatricula({ tipoDocumento, numeroDocumento, alumnoExis
         <label className={cn("flex gap-3 rounded-lg border p-4 text-sm", errorConsentimiento ? "border-peligro" : "border-border")}>
           <input type="checkbox" name="consentimiento" defaultChecked={estado.valores.consentimiento === "on"} className="mt-0.5 size-5 shrink-0 accent-primary" />
           <span>
-            El apoderado, o el estudiante si es mayor de edad, autoriza al colegio a tratar estos datos personales para la
-            gestión académica y administrativa, conforme a la Ley 29733 de Protección de Datos Personales.
+            El apoderado, o el estudiante si es mayor de edad, autoriza al colegio a tratar estos datos personales (incluida
+            su foto, si se registra) para la gestión académica y administrativa, conforme a la Ley 29733 de Protección de
+            Datos Personales.
           </span>
         </label>
         {errorConsentimiento && <p className="text-sm text-peligro">{errorConsentimiento}</p>}

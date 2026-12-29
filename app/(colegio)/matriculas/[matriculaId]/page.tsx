@@ -4,12 +4,14 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { exigirPermiso, tienePermiso } from "@/lib/auth/sesion";
 import { listarSeccionesConVacantes, obtenerFicha } from "@/lib/services/matriculas";
+import { enlaceDeFoto } from "@/lib/services/fotos";
 import { obtenerEstadoCuenta } from "@/lib/services/pagos";
 import { calcularEdad, cn, formatearFecha, hoyLima } from "@/lib/utils";
 import { TIPOS_DOCUMENTO } from "@/lib/validaciones/matriculas";
 import { ESTADOS_MATRICULA } from "../estados";
 import { EditarAlumno, EditarApoderado } from "./editar-datos";
 import { EstadoCuentaAlumno } from "./estado-cuenta";
+import { FotoAlumno } from "./foto-alumno";
 import { EliminarMatricula, GestionMatricula, Reincorporar } from "./gestion-matricula";
 import { NotasAlumno } from "./notas-alumno";
 import { AsistenciaAlumno } from "./asistencia-alumno";
@@ -43,6 +45,8 @@ export default async function PaginaFicha({ params }: { params: Promise<{ matric
   ]);
   const estadoCuenta = puedeVerPagos ? await obtenerEstadoCuenta(sesion.colegio_id, ficha.id) : null;
 
+  const urlFoto = await enlaceDeFoto(sesion.colegio_id, "alumnos", alumno.id, alumno.foto_en);
+
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="space-y-3">
@@ -51,11 +55,14 @@ export default async function PaginaFicha({ params }: { params: Promise<{ matric
           Matrículas
         </Link>
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold">{nombre}</h1>
-            <p className="text-sm text-muted-foreground">
-              {ficha.grado} {ficha.seccion} · {ficha.etapa} · Periodo {ficha.periodo}
-            </p>
+          <div className="flex items-center gap-4">
+            <FotoAlumno alumnoId={alumno.id} nombre={nombre} url={urlFoto} puedeCambiar={puedeGestionar} />
+            <div>
+              <h1 className="text-2xl font-semibold">{nombre}</h1>
+              <p className="text-sm text-muted-foreground">
+                {ficha.grado} {ficha.seccion} · {ficha.etapa} · Periodo {ficha.periodo}
+              </p>
+            </div>
           </div>
           <span className={cn("rounded-md px-2.5 py-1 text-sm font-medium", estado.clase)}>{estado.texto}</span>
         </div>
