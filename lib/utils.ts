@@ -9,9 +9,8 @@ export function obtenerIniciales(texto: string) {
 }
 
 export function formatearFecha(fecha: string) {
-  return new Intl.DateTimeFormat("es-PE", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(
-    new Date(`${fecha}T00:00:00Z`),
-  );
+  const [anio, mes, dia] = fecha.slice(0, 10).split("-");
+  return `${dia}/${mes}/${anio}`;
 }
 
 // Edad cumplida a hoy, a partir de "2015-06-20"

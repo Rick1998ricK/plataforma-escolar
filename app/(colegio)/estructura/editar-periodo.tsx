@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ESTADO_FORMULARIO_INICIAL, type EstadoFormulario } from "@/lib/validaciones/estructura";
 import { accionEditarPeriodo, accionEliminarPeriodo } from "./acciones";
+import { EntradaFecha } from "@/components/formularios/campo";
 
 type Props = {
   periodo: {
@@ -53,14 +54,24 @@ export function EditarPeriodo({ periodo }: Props) {
         ).map(([campo, etiqueta, tipo]) => (
           <div key={campo} className="space-y-1">
             <Label htmlFor={id(campo)}>{etiqueta}</Label>
-            <Input
-              id={id(campo)}
-              name={campo}
-              type={tipo}
-              defaultValue={valor(campo)}
-              aria-invalid={Boolean(estado.errores[campo])}
-              className="h-10 w-full"
-            />
+            {tipo === "date" ? (
+              <EntradaFecha
+                key={valor(campo)}
+                id={id(campo)}
+                nombre={campo}
+                valorInicial={valor(campo)}
+                invalido={Boolean(estado.errores[campo])}
+              />
+            ) : (
+              <Input
+                id={id(campo)}
+                name={campo}
+                type={tipo}
+                defaultValue={valor(campo)}
+                aria-invalid={Boolean(estado.errores[campo])}
+                className="h-10 w-full"
+              />
+            )}
             {estado.errores[campo]?.[0] && <p className="text-sm text-peligro">{estado.errores[campo]?.[0]}</p>}
           </div>
         ))}

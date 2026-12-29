@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { exigirPermiso } from "@/lib/auth/sesion";
+import { EntradaFecha } from "@/components/formularios/campo";
 import { listarAsistenciaDelDia, motivoFechaNoEditable, obtenerSeccionAsistencia } from "@/lib/services/asistencia";
 import { cn, hoyLima } from "@/lib/utils";
 import { ESTADOS_ASISTENCIA } from "@/lib/validaciones/asistencia";
@@ -66,15 +67,8 @@ export default async function PaginaAsistenciaSeccion({ params, searchParams }: 
           </span>
         )}
         <form method="get" className="flex w-full gap-2 sm:ml-auto sm:w-auto">
-          <input
-            type="date"
-            name="fecha"
-            defaultValue={fecha}
-            max={hoy}
-            aria-label="Elegir fecha"
-            className="h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-base"
-          />
-          <button type="submit" className="h-10 rounded-lg border border-border px-4 text-sm hover:bg-accent">
+          <EntradaFecha key={fecha} nombre="fecha" valorInicial={fecha} etiquetaAccesible="Elegir fecha" className="min-w-0 flex-1 sm:w-44" />
+          <button type="submit" className="h-11 rounded-lg border border-border px-4 text-sm hover:bg-accent">
             Ver
           </button>
         </form>

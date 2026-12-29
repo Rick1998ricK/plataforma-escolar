@@ -108,6 +108,7 @@ export function FormularioMatricula({ tipoDocumento, numeroDocumento, alumnoExis
       <section className="space-y-4 rounded-xl border border-border bg-card p-5">
         <h2 className="font-semibold">Sección</h2>
         <select
+          key={estado.valores.seccion_id ?? ""}
           name="seccion_id"
           defaultValue={estado.valores.seccion_id ?? ""}
           aria-invalid={Boolean(errorSeccion)}

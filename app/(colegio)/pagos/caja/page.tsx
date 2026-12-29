@@ -2,8 +2,8 @@ import { ArrowLeft } from "lucide-react";
 import Form from "next/form";
 import Link from "next/link";
 import { z } from "zod";
+import { EntradaFecha } from "@/components/formularios/campo";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { exigirPermiso } from "@/lib/auth/sesion";
 import { formatearRecibo, formatearSoles } from "@/lib/dinero";
 import { cajaDelDia } from "@/lib/services/pagos";
@@ -33,7 +33,7 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
             <p className="text-sm text-muted-foreground">{formatearFecha(fecha)}</p>
           </div>
           <Form action="/pagos/caja" className="flex items-end gap-2">
-            <Input type="date" name="fecha" defaultValue={fecha} className="h-11" aria-label="Fecha" />
+            <EntradaFecha key={fecha} nombre="fecha" valorInicial={fecha} etiquetaAccesible="Fecha" className="w-44" />
             <Button type="submit" variant="outline" className="h-11">
               Ver
             </Button>

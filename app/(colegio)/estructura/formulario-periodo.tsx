@@ -1,9 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
+import { Campo } from "@/components/formularios/campo";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { ESTADO_FORMULARIO_INICIAL } from "@/lib/validaciones/estructura";
 import { accionCrearPeriodo } from "./acciones";
 
@@ -27,33 +26,5 @@ export function FormularioPeriodo() {
         )}
       </div>
     </form>
-  );
-}
-
-type PropsCampo = {
-  etiqueta: string;
-  nombre: string;
-  tipo?: string;
-  placeholder?: string;
-  estado: typeof ESTADO_FORMULARIO_INICIAL;
-};
-
-function Campo({ etiqueta, nombre, tipo = "text", placeholder, estado }: PropsCampo) {
-  const error = estado.errores[nombre]?.[0];
-
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={nombre}>{etiqueta}</Label>
-      <Input
-        id={nombre}
-        name={nombre}
-        type={tipo}
-        placeholder={placeholder}
-        defaultValue={estado.valores[nombre] ?? ""}
-        aria-invalid={Boolean(error)}
-        className="h-11"
-      />
-      {error && <p className="text-sm text-peligro">{error}</p>}
-    </div>
   );
 }
